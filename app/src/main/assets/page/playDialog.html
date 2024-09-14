@@ -1,0 +1,66 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN" style="width:100%;height:100%">
+    <head>
+	    <meta charset="utf-8">
+	    <meta http-equiv="content-type" content="text/html; charset=utf-8">
+	    <meta name="renderer" content="webkit">
+	    <meta name="force-rendering" content="webkit">
+	    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+	    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+	    <meta name="referrer" content="always">
+	    <title>playDialog</title>
+	    <script src="zepto.min.js"/>
+	    <script src="zepto-selector.js"></script>
+	    <!-- 引入 FrozenUI -->
+        <link rel="stylesheet" href="frozen.2.0.0.css"/>
+        <script>
+			function goBack() {
+				window.history.back();
+			}
+        </script>
+    </head>
+    <body style="width:100%;height:100%">
+		<div id="loadingDiv" class="ui-progress" style="display:none;width:100%;height:100%">
+			<span id ="loadingSpan" style="width:30%;height:6%;margin-top:45%;margin-left:0%" ></span>
+		</div>
+		<div id="contentDiv" class="ui-form ui-border-t" style="width:100%">
+			<div class="ui-dialog show" style="width:90%;height:90%">
+				<div class="ui-dialog-cnt" style="width:90%;height:90%">
+					<div class="ui-dialog-bd" style="width:90%;height:80%">
+						<h4>播放地址:</h4>
+						<button type="button" data-role="button">本地播放</button>
+						<h4>投屏设备:</h4>
+						<ul id="deviceListUl" class="ui-row" style="width: 100%">
+							<li class="ui-col ui-col-50">5asdsdsd0</li>
+							<li class="ui-col ui-col-50">5adfasdfsdf0</li>
+						</ul>
+					</div>
+					<div class="ui-dialog-ft" style="width:90%;height:15%" onclick="goBack()">
+						<button type="button" data-role="button">关闭</button>
+					</div>
+				</div>
+			</div>
+		</div>
+    </body>
+    <script>
+		// 获取页面内容的宽度和高度
+		const pageWidth = document.documentElement.scrollWidth;
+		const pageHeight = document.documentElement.scrollHeight;
+		//获取屏幕的宽度和高度
+		const screenWidth = window.screen.width;
+		const screenHeight = window.screen.height;
+		var lodingIndex = 0.0;
+		function showLoading(){
+			//模拟0~1之间运行的进度条,使用百分比有时会失效,这里改为px
+			var leftOffset = (++lodingIndex % 38) / 50.0 * pageWidth + "px";
+			if(lodingIndex > 10000){
+				lodingIndex = 0;
+			}
+			$("#loadingSpan").css("margin-left", leftOffset);
+			var dis = $("#loadingDiv").css("display");
+			if(dis != "none"){
+				setTimeout(showLoading, 100);
+			}
+		}
+    </script>
+</html>

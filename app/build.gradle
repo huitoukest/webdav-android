@@ -7,7 +7,7 @@ android {
 
     defaultConfig {
         applicationId "com.example.myapplication"
-        minSdk 19
+        minSdk 21
         targetSdk 28
         versionCode 1
         versionName "1.0"
@@ -36,5 +36,14 @@ dependencies {
     implementation 'com.google.android.material:material:1.4.0'
     implementation 'androidx.navigation:navigation-fragment:2.3.5'
     implementation 'androidx.navigation:navigation-ui:2.3.5'
-
+    compileOnly 'org.projectlombok:lombok:1.18.4'
+    annotationProcessor 'org.projectlombok:lombok:1.18.4'
+    testCompileOnly 'org.projectlombok:lombok:1.18.4'
+    testAnnotationProcessor 'org.projectlombok:lombok:1.18.4'
+    implementation 'cn.hutool:hutool-all:5.8.20'
+    implementation 'com.tingfeng:tingfengutil-java-base:0.2.5'
+    implementation 'com.github.lookfirst:sardine:5.9'
+    implementation 'com.alibaba:fastjson:1.2.52'
+    implementation 'org.fourthline.cling:cling-core:2.1.2'
+    implementation 'org.fourthline.cling:cling-support:2.1.2'
 }

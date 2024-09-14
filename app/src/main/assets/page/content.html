@@ -1,0 +1,80 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN" style="width:100%;height:100%">
+    <head>
+	    <meta charset="utf-8">
+	    <meta http-equiv="content-type" content="text/html; charset=utf-8">
+	    <meta name="renderer" content="webkit">
+	    <meta name="force-rendering" content="webkit">
+	    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+	    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+	    <meta name="referrer" content="always">
+	    <title>content</title>
+	    <script src="zepto.min.js"/>
+	    <script src="zepto-selector.js"></script>
+	    <!-- 引入 FrozenUI -->
+        <link rel="stylesheet" href="frozen.2.0.0.css"/>
+    </head>
+    <body style="width:100%;height:100%">
+		<div id="loadingDiv" class="ui-progress" style="display:none;width:100%;height:100%">
+			<span id ="loadingSpan" style="width:30%;height:6%;margin-top:45%;margin-left:0%" ></span>
+		</div>
+		<div id="contentDiv" class="ui-form ui-border-t" style="width:100%;">
+			<div class="ui-form ui-border-t" style="width:100%;">
+				<ul class="ui-row" style="background: #DDDDDD; text-align: center;font-weight: 600;">
+					<li class="ui-col" style="width:10%;">序号</li>
+					<li class="ui-col" style="width:90%;">名称</li>
+				</ul>
+			</div>
+			<div id="contentListDiv" class="ui-form ui-border-t" style="width:100%;">
+				<ul class="ui-row">
+					<li class="ui-col" style="width:10%;">1</li>
+					<li class="ui-col" style="width:100%;">名称获取页面内容的宽度和高度获取页面内</li>				
+					<li class="ui-col" style="width:50%;">类型: 文件夹</li>
+					<li class="ui-col" style="width:50%;">操作：🔄</li>
+				</ul>
+				<ul class="ui-row">
+					<li class="ui-col" style="width:100%;">大小: 125.35MB,状态码: 600</br>创建时间: 2024-09-06 18:05:12</li>
+				</ul>
+				<div style="width: 100%;height: 2px;margin: 5px 5px 5px 0px;background: #EEEEEE;"></div>
+				<ul class="ui-row">
+					<li class="ui-col" style="width:10%;">2</li>
+					<li class="ui-col" style="width:90%;">名称获取页面内容的宽度和高度获取页面内容的宽度和高度</li>
+					<li class="ui-col" style="width:50%;">类型: 文件</li>
+					<li class="ui-col" style="width:50%;">操作：▶</li>
+				</ul>
+				<ul class="ui-row">
+					<li class="ui-col" style="width:100%;">状态码: 600,创建时间: 2024-09-06 18:05:12</li>
+				</ul>
+			</div>
+		</div>
+    </body>
+    <script>
+		// 获取页面内容的宽度和高度
+		const pageWidth = document.documentElement.scrollWidth;
+		const pageHeight = document.documentElement.scrollHeight;
+		//获取屏幕的宽度和高度
+		const screenWidth = window.screen.width;
+		const screenHeight = window.screen.height;
+		var lodingIndex = 0.0;
+		function showLoading(){
+			//模拟0~1之间运行的进度条,使用百分比有时会失效,这里改为px
+			var leftOffset = (++lodingIndex % 38) / 50.0 * pageWidth + "px";
+			if(lodingIndex > 10000){
+				lodingIndex = 0;
+			}
+			$("#loadingSpan").css("margin-left", leftOffset);
+			var dis = $("#loadingDiv").css("display");
+			if(dis != "none"){
+				setTimeout(showLoading, 100);
+			}
+		}
+    
+		/*$("#login").on('click', function () {
+			var account = $("#account").val();
+			$("#account").val();
+			$("#loadingDiv").show();
+			setTimeout(showLoading, 100);
+			$("#contentDiv").hide();
+		});*/
+    </script>
+</html>

@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" style="width:100%;height:100%">
     <head>
 	    <meta charset="utf-8">
 	    <meta http-equiv="content-type" content="text/html; charset=utf-8">
@@ -9,9 +9,65 @@
 	    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 	    <meta name="referrer" content="always">
 	    <title>index</title>
+	    <script src="zepto.min.js"/>
+	    <script src="zepto-selector.js"></script>
+	    <!-- 引入 FrozenUI -->
+        <link rel="stylesheet" href="frozen.2.0.0.css"/>
     </head>
-    <body>
-	<span>hello word</span>
+    <body style="width:100%;height:100%">
+		<div id="loadingDiv" class="ui-progress" style="display:none;width:100%;height:100%">
+			<span id ="loadingSpan" style="width:30%;height:6%;margin-top:45%;margin-left:0%" ></span>
+		</div>
+		<div id="contentDiv" class="ui-form ui-border-t">
+			<form action="">
+				<div class="ui-form-item ui-border-b">
+					<label>
+						账号
+					</label>
+					<input id = "account" type="text" placeholder="">
+				</div>
+				<div class="ui-form-item ui-form-item-link ui-border-b">
+					<label>
+						密码
+					</label>
+					<input id = "password" type="password" placeholder="****">
+				</div>
+				<div class="ui-btn-wrap">
+					<button id="login" type="button" class="ui-btn-lg ui-btn-primary">
+						确定
+					</button>
+				</div>
+			</form>
+		</div>
     </body>
-    
+    <script>
+		// 获取页面内容的宽度和高度
+		const pageWidth = document.documentElement.scrollWidth;
+		const pageHeight = document.documentElement.scrollHeight;
+		//获取屏幕的宽度和高度
+		const screenWidth = window.screen.width;
+		const screenHeight = window.screen.height;
+		var lodingIndex = 0.0;
+		function showLoading(){
+			//模拟0~1之间运行的进度条,使用百分比有时会失效,这里改为px
+			var leftOffset = (++lodingIndex % 38) / 50.0 * pageWidth + "px";
+			if(lodingIndex > 10000){
+				lodingIndex = 0;
+			}
+			$("#loadingSpan").css("margin-left", leftOffset);
+			var dis = $("#loadingDiv").css("display");
+			if(dis != "none"){
+				setTimeout(showLoading, 100);
+			}
+		}
+
+		$("#login").on('click', function () {
+			var account = $("#account").val();
+			$("#account").val();
+			$("#loadingDiv").show();
+			setTimeout(showLoading, 100);
+			$("#contentDiv").hide();
+			window.location.href="content.html";
+		});
+    </script>
 </html>

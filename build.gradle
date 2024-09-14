@@ -3,9 +3,15 @@
 buildscript {
     ext.kotlin_version = '1.4.21'
     repositories {
+        mavenLocal()
         maven {
             allowInsecureProtocol = true
             url "https://maven.aliyun.com/repository/public"
+        }
+        maven{
+            name "thline"
+            allowInsecureProtocol = true
+            url "http://4thline.org/m2"
         }
         google()
         mavenCentral()
@@ -18,9 +24,15 @@ buildscript {
 
 allprojects {
     repositories {
+        mavenLocal()
         maven {
             allowInsecureProtocol = true
             url "https://maven.aliyun.com/repository/public"
+        }
+        maven{
+            name "thline"
+            allowInsecureProtocol = true
+            url "http://4thline.org/m2"
         }
         google()
         mavenCentral()

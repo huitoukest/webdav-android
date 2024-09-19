@@ -1,0 +1,2 @@
+//gradle 结构的配置
+include ":app"

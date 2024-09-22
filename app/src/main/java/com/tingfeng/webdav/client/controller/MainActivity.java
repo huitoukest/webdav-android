@@ -3,7 +3,6 @@ package com.tingfeng.webdav.client.controller;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.os.Bundle;
-import android.os.StrictMode;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -38,12 +37,12 @@ public class MainActivity extends Activity {
         myWebView.addJavascriptInterface(this, "loginApi");
         myWebView.loadUrl("file:android_asset/page/index.html");
         //防止阻塞UI的设置
-        StrictMode.ThreadPolicy old = StrictMode.getThreadPolicy();
+        /*StrictMode.ThreadPolicy old = StrictMode.getThreadPolicy();
         StrictMode.setThreadPolicy(new StrictMode.ThreadPolicy.Builder(old)
                 .permitDiskWrites()
                 .build());
         //doSomethingWriteToDisk();
-        StrictMode.setThreadPolicy(old);
+        StrictMode.setThreadPolicy(old);*/
     }
 
     @SuppressLint("JavascriptInterface")
@@ -56,7 +55,7 @@ public class MainActivity extends Activity {
         File data = this.getFilesDir();
         webdavConfig = ConfigUtil.readConfig(data.getAbsolutePath());
         if(webdavConfig == null){
-            return "";
+            return "{}";
         }
         return JSON.toJSONString(webdavConfig);
     }

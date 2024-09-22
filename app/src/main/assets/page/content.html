@@ -71,17 +71,20 @@
 		}
 		
 		function getFileSizeDescribe(size){
+			if(size < 0){
+				return '-';
+			}
 			if(size < 1024){
 				return size + 'B';
 			}
 			if(size < 1024 * 1024){
-				return (size / 1024 * 1024).toFixed(1) + 'KB';
+				return (size / 1024 / 1024.0).toFixed(1) + 'KB';
 			}
 			if(size < 1024 * 1024 * 1024){
-				return (size /1024 * 1024 * 1024).toFixed(1) + 'MB';
+				return (size / 1024 / 1024 / 1024.0).toFixed(1) + 'MB';
 			}
 			if(size < 1024 * 1024 * 1024 * 1024){
-				return (size /1024 * 1024 * 1024 * 1024).toFixed(1)  + 'GB';
+				return (size / 1024 / 1024 / 1024 / 1024.0).toFixed(1)  + 'GB';
 			}
 			
 		}
@@ -122,7 +125,7 @@
 		function renderContentData(list){
 			//$("#logDiv").html(list);
 			var content = list;
-			var contentList = $.parseJSON(content);
+			var contentList = eval('(' + content + ')');
 			var str = '';
 			for(var i = 0; i < 10000 && i < contentList.length ;i++){
 				//$("#logDiv").html($.toJSON(contentList[i]));

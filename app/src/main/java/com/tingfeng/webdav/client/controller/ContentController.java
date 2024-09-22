@@ -23,14 +23,14 @@ public class ContentController {
     private WebView webView;
     private static AtomicBoolean neeRefresh = new AtomicBoolean(false);
     private ContentController(){
-        ThreadUtil.execAsync(() -> {
+        new Thread(() -> {
            while (true){
                if(neeRefresh.getAndSet(false)){
                    updateListView();
                }
-               ThreadUtil.sleep(100);
+               ThreadUtil.sleep(150);
            }
-        });
+        }).start();
     }
 
     public static ContentController getInstance(Activity activity, WebView webView){
@@ -60,20 +60,24 @@ public class ContentController {
     }
 
     private void updateListView(){
-        this.activity.runOnUiThread((Runnable) () -> {
-            try {
-                List<RemoteFileInfo> list = this.webdavClientContext.list();
+        List<RemoteFileInfo> list = null;
+        try {
+            list = this.webdavClientContext.list();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+        if(null != list) {
+            List<RemoteFileInfo> finalList = list;
+            this.activity.runOnUiThread((Runnable) () -> {
                 // 只需要将第一种方法的loadUrl()换成下面该方法即可
-                webView.evaluateJavascript("javascript:renderContentData('" + JSON.toJSONString(list) + "')",
+                webView.evaluateJavascript("javascript:renderContentData('" + JSON.toJSONString(finalList) + "')",
                         value -> {
                             //此处为 js 返回的结果
                             //ToastUtils.toast(WebViewActivity.this, value);
                             //这里返回 Android调用了JS的callJSReturnParams方法
                         });
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-        });
+            });
+        }
     }
 
     /**

@@ -79,7 +79,7 @@ public class WebdavClientContext {
         return this.sardine;
     }
 
-    public List<RemoteFileInfo> list() throws IOException {
+    public synchronized List<RemoteFileInfo> list() throws IOException {
         Date date = new Date();
         List<RemoteFileInfo> list = fileCache.getList(this.currentPath,RemoteFileInfo.class);
         if(null == list){
@@ -112,7 +112,7 @@ public class WebdavClientContext {
      * 仅文件夹刷新生效
      * @param relativePath
      */
-    public void cleanCache(String relativePath){
+    public synchronized void cleanCache(String relativePath){
         List<RemoteFileInfo> list = fileCache.getList(relativePath,RemoteFileInfo.class);
         if(CollectionUtil.isNotEmpty(list)){
             List<String> keys = list.stream().map(RemoteFileInfo::getRelativePath).collect(Collectors.toList());
@@ -130,7 +130,7 @@ public class WebdavClientContext {
         return !davResource.isDir();
     }
 
-    public void setCurrentPath(String relativePath,boolean isDir) {
+    public synchronized void setCurrentPath(String relativePath,boolean isDir) {
         if(currentPath.equals(relativePath) || !isDir){
             this.currentPath = getParentPath(relativePath);
         }else {
@@ -138,7 +138,7 @@ public class WebdavClientContext {
         }
     }
 
-    public void setCurrentPathByContext(Integer index) {
+    public synchronized void setCurrentPathByContext(Integer index) {
         RemoteFileInfo remoteFileInfo = indexToResMap.get(index);
         if(remoteFileInfo == null){
             return;

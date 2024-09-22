@@ -1,16 +1,20 @@
 package com.tingfeng.webdav.client.cache;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.thread.ThreadUtil;
-import cn.hutool.crypto.SecureUtil;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 
 import java.nio.charset.Charset;
-import java.util.*;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.thread.ThreadUtil;
+import cn.hutool.crypto.SecureUtil;
 
 /**
  * 一个简单的文件持久化缓存工具； 过期清理每10s检查一次
@@ -23,7 +27,7 @@ import java.util.stream.Collectors;
 public class FileCache {
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private String dataPath;
-    private Map<Object,Object> map = new HashMap();
+    private static Map<Object,Object> map = new HashMap();
     /**
      * 不同缓存路径到过期时间的Map
      */

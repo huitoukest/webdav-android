@@ -1,10 +1,7 @@
 package com.tingfeng.webdav.client.bean;
 
-import lombok.Data;
-
 import java.io.InputStream;
 
-@Data
 public class StreamInfo {
     private InputStream inputStream;
     /**
@@ -18,4 +15,44 @@ public class StreamInfo {
     private String filePathOrName;
 
     private Integer statusCode;
+
+    public InputStream getInputStream() {
+        return inputStream;
+    }
+
+    public void setInputStream(InputStream inputStream) {
+        this.inputStream = inputStream;
+    }
+
+    public long getContentLength() {
+        return contentLength;
+    }
+
+    public void setContentLength(long contentLength) {
+        this.contentLength = contentLength;
+    }
+
+    public long getTotalLength() {
+        return totalLength;
+    }
+
+    public void setTotalLength(long totalLength) {
+        this.totalLength = totalLength;
+    }
+
+    public String getFilePathOrName() {
+        return filePathOrName;
+    }
+
+    public void setFilePathOrName(String filePathOrName) {
+        this.filePathOrName = filePathOrName;
+    }
+
+    public Integer getStatusCode() {
+        return statusCode;
+    }
+
+    public void setStatusCode(Integer statusCode) {
+        this.statusCode = statusCode;
+    }
 }

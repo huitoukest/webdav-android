@@ -1,42 +1,34 @@
 package com.tingfeng.webdav.client.uil;
 
+import android.util.Log;
+
+import com.tingfeng.util.java.base.common.utils.string.StringUtils;
+import com.tingfeng.webdav.client.bean.StreamInfo;
+import com.tingfeng.webdav.client.bean.StreamReadParam;
+
+import java.awt.event.WindowEvent;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.io.StreamProgress;
 import cn.hutool.core.thread.ThreadUtil;
-import cn.hutool.extra.qrcode.QrCodeUtil;
-import cn.hutool.extra.qrcode.QrConfig;
 import cn.hutool.http.ContentType;
 import cn.hutool.http.HttpStatus;
 import cn.hutool.http.HttpUtil;
 import cn.hutool.http.server.HttpServerRequest;
 import cn.hutool.http.server.HttpServerResponse;
 import cn.hutool.http.server.SimpleServer;
-import com.tingfeng.util.java.base.common.utils.string.StringUtils;
-import com.tingfeng.webdav.client.bean.StreamInfo;
-import com.tingfeng.webdav.client.bean.StreamReadParam;
-import com.tingfeng.webdav.client.support.MyMouseListener;
-import lombok.extern.slf4j.Slf4j;
-import org.fourthline.cling.model.meta.Device;
-import org.fourthline.cling.model.meta.DeviceDetails;
 
-import javax.swing.*;
-import java.awt.*;
-import java.awt.datatransfer.StringSelection;
-import java.awt.event.MouseEvent;
-import java.awt.event.WindowEvent;
-import java.awt.event.WindowListener;
-import java.awt.image.BufferedImage;
-import java.io.*;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.Executors;
-import java.util.function.Consumer;
-import java.util.function.Function;
-
-@Slf4j
 public class HttpServer {
 
     static final int BUFFER_SIZE = 81920;
@@ -45,7 +37,7 @@ public class HttpServer {
         /*File file = new File("F:\\videos\\tv_series\\知否2018-78集4k/知否知否应是绿肥红瘦.2018.S01E04.mp4");
         new FileInputStream(file);*/
         //startServer();
-        showUrlDialog("https://www.baidu.com",null);
+        //showUrlDialog("https://www.baidu.com",null);
         //showUrlDialog2("https://www.baidu.com",null);
     }
 
@@ -67,14 +59,14 @@ public class HttpServer {
                 });
         simpleServer.start();
         String url = String.format(String.format("http://%s:8888", IpUtil.getLocalIpV4()) + fileMapName);
-        showUrlDialog(url, e -> {
+        /*showUrlDialog(url, e -> {
             simpleServer.getRawServer().stop(1);
             simpleServer = null;
-        });
+        });*/
         return simpleServer;
     }
 
-    public static void showUrlDialog(String url,Consumer<WindowEvent> windowCloseEventHandler){
+    /*public static void showUrlDialog(String url,Consumer<WindowEvent> windowCloseEventHandler){
         JFrame jFrame = new JFrame();
         String title = "扫码/左键点击浏览,右键点击复制";
         jFrame.setTitle(title);
@@ -115,7 +107,7 @@ public class HttpServer {
         linkField.setAlignmentX(Component.LEFT_ALIGNMENT);
         jPanel.add(linkField);
         //投屏地址:
-        /*JPanel mrJPanel = new JPanel();
+        *//*JPanel mrJPanel = new JPanel();
         mrJPanel.setSize(450, 100);
 
         GridLayout mrLayout = new GridLayout(0, 3);
@@ -128,7 +120,7 @@ public class HttpServer {
         mrJPanel.add(new JButton("按钮-C"));
         mrJPanel.add(new JButton("按钮-D"));
         mrJPanel.add(new JButton("按钮-E"));
-        jFrame.add(mrJPanel);*/
+        jFrame.add(mrJPanel);*//*
 
         final JLabel tvShow = new JLabel("投屏:");
         tvShow.setSize(450,40);
@@ -155,10 +147,10 @@ public class HttpServer {
             addTvLables(devices, url, mrJPanel);
         });
 
-        /*final JLabel renders = new JLabel("投屏");
+        *//*final JLabel renders = new JLabel("投屏");
         linkField.setSize(350,100);
         linkField.setForeground(Color.BLACK);
-        jFrame.add(tvShow);*/
+        jFrame.add(tvShow);*//*
 
         QrConfig config = new QrConfig(350, 350);
         // 设置边距，即二维码和背景之间的边距
@@ -239,7 +231,7 @@ public class HttpServer {
             });
             mrJPanel.add(mrNames);
         }
-    }
+    }*/
 
     public static void partDownFile(HttpServerRequest request,HttpServerResponse response,Function<StreamReadParam, StreamInfo> inputStreamCallback, OutputStream outputStream){
         String range = request.getHeaders().getFirst("Range");
@@ -338,7 +330,8 @@ public class HttpServer {
             //如果不是客户端终止的连接
             if(!(e instanceof IOException)){
                 response.setHeader("status", HttpStatus.HTTP_NOT_FOUND + "");
-                log.error("文件服务器异常",e);
+                e.printStackTrace();
+                Log.e("文件服务器异常",e.getMessage());
             }
         }
     }

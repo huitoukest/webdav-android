@@ -1,16 +1,19 @@
 package com.tingfeng.webdav.client.bean;
 
-import cn.hutool.core.io.unit.DataSize;
-import cn.hutool.core.io.unit.DataUnit;
+import com.alibaba.fastjson.annotation.JSONField;
+import com.tingfeng.util.java.base.common.utils.datetime.DateFormat;
 import com.tingfeng.util.java.base.common.utils.datetime.DateUtils;
-import lombok.Data;
 
 import java.util.Date;
 import java.util.Optional;
 
-@Data
+import cn.hutool.core.io.unit.DataSize;
+import cn.hutool.core.io.unit.DataUnit;
+
 public class RemoteFileInfo {
     private int indexInParent;
+
+    @JSONField(format = DateFormat.FORMAT_YYYYMMDDHHMMSS_CHN)
     private Date created;
     /**
      * 是否是文件夹
@@ -39,6 +42,7 @@ public class RemoteFileInfo {
      * 1. 如果是文件夹则刷新其下所有文件缓存
      * 2. 如果自身是文件则刷新自身信息
      */
+    @JSONField(format = DateFormat.FORMAT_YYYYMMDDHHMMSS_CHN)
     private Date fileCacheTime;
     /**
      * 文件状态
@@ -55,5 +59,75 @@ public class RemoteFileInfo {
         return describe;
     }
 
+    public int getIndexInParent() {
+        return indexInParent;
+    }
 
+    public void setIndexInParent(int indexInParent) {
+        this.indexInParent = indexInParent;
+    }
+
+    public Date getCreated() {
+        return created;
+    }
+
+    public void setCreated(Date created) {
+        this.created = created;
+    }
+
+    public boolean isDir() {
+        return dir;
+    }
+
+    public void setDir(boolean dir) {
+        this.dir = dir;
+    }
+
+    public String getRelativePath() {
+        return relativePath;
+    }
+
+    public void setRelativePath(String relativePath) {
+        this.relativePath = relativePath;
+    }
+
+    public long getContentLength() {
+        return contentLength;
+    }
+
+    public void setContentLength(long contentLength) {
+        this.contentLength = contentLength;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public void setDisplayName(String displayName) {
+        this.displayName = displayName;
+    }
+
+    public Date getFileCacheTime() {
+        return fileCacheTime;
+    }
+
+    public void setFileCacheTime(Date fileCacheTime) {
+        this.fileCacheTime = fileCacheTime;
+    }
+
+    public int getStatusCode() {
+        return statusCode;
+    }
+
+    public void setStatusCode(int statusCode) {
+        this.statusCode = statusCode;
+    }
 }

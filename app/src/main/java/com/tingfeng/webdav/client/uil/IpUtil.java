@@ -1,6 +1,6 @@
 package com.tingfeng.webdav.client.uil;
 
-import lombok.extern.slf4j.Slf4j;
+import android.util.Log;
 
 import java.net.Inet4Address;
 import java.net.InetAddress;
@@ -9,7 +9,6 @@ import java.net.SocketException;
 import java.util.*;
 import java.util.stream.Collectors;
 
-@Slf4j
 public class IpUtil {
     /**
      * 获取全部 IPV4地址:
@@ -68,7 +67,8 @@ public class IpUtil {
         try {
             ipv4Address = getIpv4Address(true);
         } catch (SocketException e) {
-            log.error("网络地址获取异常:",e);
+            e.printStackTrace();
+            Log.e("网络地址获取异常:",e.getMessage());
         }
         if(ipv4Address == null || ipv4Address.isEmpty()) {
             return "";

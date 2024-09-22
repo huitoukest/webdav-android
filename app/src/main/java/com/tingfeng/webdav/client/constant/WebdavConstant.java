@@ -9,6 +9,4 @@ public interface WebdavConstant {
      */
     String DLAN_MULTI_CAST_IP = "239.255.255.250";
     int DLAN_MULTI_CAST_PORT = 1900;
-
-    String CACHE_PATH = "/tmp/webdav/cache";
 }

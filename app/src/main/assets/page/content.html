@@ -18,6 +18,7 @@
 		<div id="loadingDiv" class="ui-progress" style="display:none;width:100%;height:100%">
 			<span id ="loadingSpan" style="width:30%;height:6%;margin-top:45%;margin-left:0%" ></span>
 		</div>
+		<div id="logDiv"></div>
 		<div id="contentDiv" class="ui-form ui-border-t" style="width:100%;">
 			<div class="ui-form ui-border-t" style="width:100%;">
 				<ul class="ui-row" style="background: #DDDDDD; text-align: center;font-weight: 600;">
@@ -68,7 +69,72 @@
 				setTimeout(showLoading, 100);
 			}
 		}
-    
+		
+		function getFileSizeDescribe(size){
+			if(size < 1024){
+				return size + 'B';
+			}
+			if(size < 1024 * 1024){
+				return (size / 1024 * 1024).toFixed(1) + 'KB';
+			}
+			if(size < 1024 * 1024 * 1024){
+				return (size /1024 * 1024 * 1024).toFixed(1) + 'MB';
+			}
+			if(size < 1024 * 1024 * 1024 * 1024){
+				return (size /1024 * 1024 * 1024 * 1024).toFixed(1)  + 'GB';
+			}
+			
+		}
+		
+		function loadOrPlay(relativePath,isDir){
+			contentApi.setCurrentPath(relativePath,isDir);
+		}
+		
+		function renderLine(line,index){
+			var created = line.created;
+			var isDir = line.dir;
+			//相对于 rootPath 的路径
+			var relativePath = line.relativePath;
+			//文件大小
+			var contentLength = line.contentLength;
+			//文件名称
+			var name = line.name;
+			//文件展示名称
+			var displayName = line.displayName;
+			//缓存的时间
+			var fileCacheTime = line.fileCacheTime;
+			//文件状态
+			var statusCode = line.statusCode;
+			
+			var str = '<ul class="ui-row" onclick="loadOrPlay(\'' + relativePath + '\','+ isDir +')">';
+					str += '<li class="ui-col" style="width:10%;">'+ index +'</li>';
+					str += '<li class="ui-col" style="width:90%;">'+ name +'</li>';				
+					str += '<li class="ui-col" style="width:50%;">类型: '+ (isDir ? '目录':'文件') +'</li>';
+					str += '<li class="ui-col" style="width:50%;">操作：'+ (isDir ? '🔄':'▶') +'</li>';
+				str += '</ul>';
+				str += '<ul class="ui-row">';
+					str += '<li class="ui-col" style="width:100%;">大小: '+ getFileSizeDescribe(contentLength) 
+					str += ',状态码: ' + statusCode +'</br>创建时间: 2024-09-06 18:05:12</li>';
+				str += '</ul>'; 
+				str += '<div style="width: 100%;height: 2px;margin: 5px 5px 5px 0px;background: #EEEEEE;"></div>';
+			return str;
+		}
+		function renderContentData(list){
+			//$("#logDiv").html(list);
+			var content = list;
+			var contentList = $.parseJSON(content);
+			var str = '';
+			for(var i = 0; i < 10000 && i < contentList.length ;i++){
+				//$("#logDiv").html($.toJSON(contentList[i]));
+				str += renderLine(contentList[i],i);
+			}
+			$("#contentListDiv").html(str);
+		}
+		function initData(){
+			contentApi.list();
+		}
+		initData();
+		
 		/*$("#login").on('click', function () {
 			var account = $("#account").val();
 			$("#account").val();

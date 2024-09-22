@@ -32,6 +32,12 @@
 					</label>
 					<input id = "password" type="password" placeholder="****">
 				</div>
+				<div class="ui-form-item ui-form-item-link ui-border-b">
+					<label>
+						路径
+					</label>
+					<input id = "baseUrl" type="text" placeholder="https://webdav-xxxxx.pd1.123pan.cn/webdav">
+				</div>
 				<div class="ui-btn-wrap">
 					<button id="login" type="button" class="ui-btn-lg ui-btn-primary">
 						确定
@@ -60,6 +66,28 @@
 				setTimeout(showLoading, 100);
 			}
 		}
+		//读取配置
+		var config = null;
+		function readConfig(){
+			//属性 String userName;String password;String baseUrl
+			if(config == null && typeof loginApi != 'undefined'){
+				config = $.parseJSON(loginApi.readConfig());
+			}else{
+				console.info("no loginApi");
+			}
+			return config;
+		}
+		
+		function setConfig() {
+			//console.info("on body load");
+			var c = readConfig();
+			if(c != null){
+				$("#account").val(c.userName);
+				$("#password").val(c.password);
+				$("#baseUrl").val(c.baseUrl);
+			}
+		}
+		setConfig();
 
 		$("#login").on('click', function () {
 			var account = $("#account").val();
@@ -67,6 +95,12 @@
 			$("#loadingDiv").show();
 			setTimeout(showLoading, 100);
 			$("#contentDiv").hide();
+			
+			var pass = $("#password").val();
+			var baseUrl = $("#baseUrl").val();
+			if(typeof loginApi != 'undefined'){
+				loginApi.saveConfig(account, pass, baseUrl);
+			}
 			window.location.href="content.html";
 		});
     </script>

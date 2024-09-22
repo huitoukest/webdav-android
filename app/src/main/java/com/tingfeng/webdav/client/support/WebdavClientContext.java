@@ -1,63 +1,47 @@
 package com.tingfeng.webdav.client.support;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.net.URLEncodeUtil;
-import cn.hutool.core.util.StrUtil;
-import com.github.sardine.DavResource;
-import com.github.sardine.Sardine;
-import com.github.sardine.SardineFactory;
-import com.github.sardine.impl.SardineImpl;
-import com.github.sardine.impl.io.ContentLengthInputStream;
+
+import com.thegrizzlylabs.sardineandroid.DavResource;
+import com.thegrizzlylabs.sardineandroid.Sardine;
+import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine;
 import com.tingfeng.webdav.client.bean.RemoteFileInfo;
 import com.tingfeng.webdav.client.bean.StreamInfo;
 import com.tingfeng.webdav.client.bean.WebdavConfig;
 import com.tingfeng.webdav.client.cache.FileCache;
-import com.tingfeng.webdav.client.constant.WebdavConstant;
 import com.tingfeng.webdav.client.converter.RemoteFileInfoConverter;
 import com.tingfeng.webdav.client.uil.HttpServer;
-import lombok.Data;
-import org.apache.http.auth.AuthScope;
-import org.apache.http.auth.NTCredentials;
-import org.apache.http.auth.UsernamePasswordCredentials;
-import org.apache.http.client.CredentialsProvider;
-import org.apache.http.client.config.AuthSchemes;
-import org.apache.http.conn.ssl.NoopHostnameVerifier;
-import org.apache.http.conn.ssl.SSLConnectionSocketFactory;
-import org.apache.http.impl.client.BasicCredentialsProvider;
-import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClientBuilder;
-import org.apache.http.impl.client.HttpClients;
-import org.apache.http.ssl.SSLContextBuilder;
 
-import javax.net.ssl.SSLContext;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.rmi.RemoteException;
-import java.security.KeyManagementException;
-import java.security.KeyStoreException;
-import java.security.NoSuchAlgorithmException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
+
+import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.net.URLEncodeUtil;
+import cn.hutool.core.util.StrUtil;
 
 
 public class WebdavClientContext {
     private String baseUrl;
     private String rootPath ;
     private String currentPath;
-    private Sardine sardine;
     private boolean isFile = false;
     private boolean tvMode = false;
     private static WebdavConfig globleWebdavConfig;
     private Map<Integer,RemoteFileInfo> indexToResMap ;
     private FileCache fileCache;
+    private static Sardine sardine;
 
-    public static void setWebdavConfig(WebdavConfig webdavConfig){
+    public WebdavClientContext(WebdavConfig webdavConfig,String dir){
         globleWebdavConfig = webdavConfig;
-    }
-
-    public WebdavClientContext(){
-        fileCache = new FileCache(WebdavConstant.CACHE_PATH,globleWebdavConfig.getCacheExpireSeconds() * 1000L);
+        fileCache = new FileCache(dir,globleWebdavConfig.getCacheExpireSeconds() * 1000L);
         this.indexToResMap = new HashMap<>();
         this.baseUrl = globleWebdavConfig.getBaseUrl();
         this.rootPath = this.getParentPath(this.baseUrl) + "/";
@@ -68,54 +52,26 @@ public class WebdavClientContext {
             this.currentPath = "/";
         }
     }
-    private CredentialsProvider createDefaultCredentialsProvider(String username, String password, String domain, String workstation)
-    {
-        CredentialsProvider provider = new BasicCredentialsProvider();
-        if (username != null)
-        {
-            provider.setCredentials(
-                    new AuthScope(AuthScope.ANY_HOST, AuthScope.ANY_PORT, AuthScope.ANY_REALM, AuthSchemes.NTLM),
-                    new NTCredentials(username, password, workstation, domain));
-            provider.setCredentials(
-                    new AuthScope(AuthScope.ANY_HOST, AuthScope.ANY_PORT, AuthScope.ANY_REALM, AuthSchemes.BASIC),
-                    new UsernamePasswordCredentials(username, password));
-            provider.setCredentials(
-                    new AuthScope(AuthScope.ANY_HOST, AuthScope.ANY_PORT, AuthScope.ANY_REALM, AuthSchemes.DIGEST),
-                    new UsernamePasswordCredentials(username, password));
-            provider.setCredentials(
-                    new AuthScope(AuthScope.ANY_HOST, AuthScope.ANY_PORT, AuthScope.ANY_REALM, AuthSchemes.SPNEGO),
-                    new NTCredentials(username, password, workstation, domain));
-            provider.setCredentials(
-                    new AuthScope(AuthScope.ANY_HOST, AuthScope.ANY_PORT, AuthScope.ANY_REALM, AuthSchemes.KERBEROS),
-                    new UsernamePasswordCredentials(username, password));
-        }
-        return provider;
-    }
+
     private Sardine getSardine() throws IOException {
         if(this.sardine == null){
             synchronized (WebdavClientContext.this) {
                 if(this.sardine == null) {
-                    try {
-                        SSLContext sslContext = new SSLContextBuilder().loadTrustMaterial(null, (x509Certificates, s) -> true).build();
                     /*SSLConnectionSocketFactory sslConnectionSocketFactory = new SSLConnectionSocketFactory(sslContext, NoopHostnameVerifier.INSTANCE);
                     CloseableHttpClient httpClient = HttpClients.custom()
                             .setSSLSocketFactory(sslConnectionSocketFactory)
                             .build();*/
-                        HttpClientBuilder httpClientBuilder = HttpClientBuilder
-                                .create()
-                                .setSSLContext(sslContext)
-                                .setDefaultCredentialsProvider(createDefaultCredentialsProvider(globleWebdavConfig.getUserName(), globleWebdavConfig.getPassword(), null, null));
-                        //this.sardine = SardineFactory.begin(globleWebdavConfig.getUserName(), globleWebdavConfig.getPassword());
-                        //手动实现不校验https证书的逻辑
-                        this.sardine = new SardineImpl(httpClientBuilder);
-                        String url = toStanderUrl(this.rootPath + this.currentPath);
-                        String encodeUrl = URLEncodeUtil.encode(url, StandardCharsets.UTF_8);
-                        List<DavResource> davResources = this.getSardine().list(encodeUrl);
-                        if (davResources != null) {
-                            System.out.println("login success!");
-                        }
-                    }catch (NoSuchAlgorithmException | KeyStoreException | KeyManagementException e){
-                        throw new RuntimeException(e);
+                    //httpClientBuilder.setDefaultCredentialsProvider(createDefaultCredentialsProvider(globleWebdavConfig.getUserName(), globleWebdavConfig.getPassword(), null, null));
+                    sardine = new OkHttpSardine();
+                    sardine.setCredentials(globleWebdavConfig.getUserName(), globleWebdavConfig.getPassword());
+                    //this.sardine = SardineFactory.begin(globleWebdavConfig.getUserName(), globleWebdavConfig.getPassword());
+                    //手动实现不校验https证书的逻辑
+                    //this.sardine = new SardineImpl(httpClientBuilder);
+                    String url = toStanderUrl(this.rootPath + this.currentPath);
+                    String encodeUrl = URLEncodeUtil.encode(url, StandardCharsets.UTF_8);
+                    List<DavResource> davResources = this.getSardine().list(encodeUrl);
+                    if (davResources != null) {
+                        System.out.println("login success!");
                     }
                 }
             }
@@ -223,9 +179,9 @@ public class WebdavClientContext {
         InputStream inputStream = this.getSardine().get(encodeUrl, headers);
         StreamInfo streamInfo = new StreamInfo();
         streamInfo.setInputStream(inputStream);
-        if(inputStream instanceof ContentLengthInputStream){
+        /*if(inputStream instanceof ContentLengthInputStream){
             streamInfo.setContentLength(((ContentLengthInputStream) inputStream).getLength());
-        }else if(start != null && end != null) {
+        }else */if(start != null && end != null) {
             streamInfo.setContentLength(end - start + 1);
         }else {
             streamInfo.setContentLength(0);

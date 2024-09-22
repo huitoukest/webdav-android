@@ -1,6 +1,6 @@
 package com.tingfeng.webdav.client.converter;
 
-import com.github.sardine.DavResource;
+import com.thegrizzlylabs.sardineandroid.DavResource;
 import com.tingfeng.webdav.client.bean.RemoteFileInfo;
 import com.tingfeng.webdav.client.uil.ContentTypeUtil;
 

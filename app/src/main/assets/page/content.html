@@ -78,21 +78,41 @@
 				return size + 'B';
 			}
 			if(size < 1024 * 1024){
-				return (size / 1024 / 1024.0).toFixed(1) + 'KB';
+				return (size / 1024.0).toFixed(1) + 'KB';
 			}
 			if(size < 1024 * 1024 * 1024){
-				return (size / 1024 / 1024 / 1024.0).toFixed(1) + 'MB';
+				return (size / 1024 / 1024.0).toFixed(1) + 'MB';
 			}
 			if(size < 1024 * 1024 * 1024 * 1024){
-				return (size / 1024 / 1024 / 1024 / 1024.0).toFixed(1)  + 'GB';
+				return (size / 1024 / 1024 / 1024.0).toFixed(1)  + 'GB';
 			}
 			
 		}
 		
 		function loadOrPlay(relativePath,isDir){
+			$("#loadingDiv").show();
+			setTimeout(showLoading, 100);
+			$("#contentDiv").hide();
 			contentApi.setCurrentPath(relativePath,isDir);
 		}
-		
+
+		function operate(relativePath,isDir){
+			if(isDir){
+				//清理缓存
+				$("#loadingDiv").show();
+				setTimeout(showLoading, 100);
+				$("#contentDiv").hide();
+				contentApi.refresh(relativePath);
+			}else{
+				//弹窗播放
+			}
+		}
+
+		function endLoading(){
+			$("#loadingDiv").hide();
+			$("#contentDiv").show();
+		}
+
 		function renderLine(line,index){
 			var created = line.created;
 			var isDir = line.dir;
@@ -109,11 +129,11 @@
 			//文件状态
 			var statusCode = line.statusCode;
 			
-			var str = '<ul class="ui-row" onclick="loadOrPlay(\'' + relativePath + '\','+ isDir +')">';
-					str += '<li class="ui-col" style="width:10%;">'+ index +'</li>';
-					str += '<li class="ui-col" style="width:90%;">'+ name +'</li>';				
+			var str = '<ul class="ui-row" >';
+					str += '<li class="ui-col" style="width:10%;" onclick="loadOrPlay(\'' + relativePath + '\','+ isDir +')">'+ index +'</li>';
+					str += '<li class="ui-col" style="width:90%;" onclick="loadOrPlay(\'' + relativePath + '\','+ isDir +')">'+ name +'</li>';
 					str += '<li class="ui-col" style="width:50%;">类型: '+ (isDir ? '目录':'文件') +'</li>';
-					str += '<li class="ui-col" style="width:50%;">操作：'+ (isDir ? '🔄':'▶') +'</li>';
+					str += '<li class="ui-col" style="width:50%;" onclick="operate(\'' + relativePath + '\','+ isDir +')">操作：'+ (isDir ? '🔄':'▶') +'</li>';
 				str += '</ul>';
 				str += '<ul class="ui-row">';
 					str += '<li class="ui-col" style="width:100%;">大小: '+ getFileSizeDescribe(contentLength) 
@@ -122,6 +142,7 @@
 				str += '<div style="width: 100%;height: 2px;margin: 5px 5px 5px 0px;background: #EEEEEE;"></div>';
 			return str;
 		}
+
 		function renderContentData(list){
 			//$("#logDiv").html(list);
 			var content = list;
@@ -132,6 +153,7 @@
 				str += renderLine(contentList[i],i);
 			}
 			$("#contentListDiv").html(str);
+			endLoading();
 		}
 		function initData(){
 			contentApi.list();
@@ -145,5 +167,6 @@
 			setTimeout(showLoading, 100);
 			$("#contentDiv").hide();
 		});*/
+
     </script>
 </html>

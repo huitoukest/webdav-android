@@ -1,0 +1,27 @@
+<script>
+function getFileSizeDescribe(size){
+			if(size < 0){
+				return '-';
+			}
+			if(size < 1024){
+				return size + 'B';
+			}
+			if(size < 1024 * 1024){
+				return (size / 1024 / 1024.0).toFixed(1) + 'KB';
+			}
+			if(size < 1024 * 1024 * 1024){
+				return (size / 1024 / 1024 / 1024.0).toFixed(1) + 'MB';
+			}
+			if(size < 1024 * 1024 * 1024 * 1024){
+				return (size / 1024 / 1024 / 1024 / 1024.0).toFixed(1)  + 'GB';
+			}
+			
+		}
+		
+		console.info(getFileSizeDescribe(1));
+		console.info(getFileSizeDescribe(1024));
+		console.info(getFileSizeDescribe(99999));
+		console.info(getFileSizeDescribe(9999999999));
+		
+
+</script>

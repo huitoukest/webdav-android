@@ -8,6 +8,7 @@ import com.alibaba.fastjson.JSON;
 import com.tingfeng.webdav.client.bean.RemoteFileInfo;
 import com.tingfeng.webdav.client.bean.WebdavConfig;
 import com.tingfeng.webdav.client.support.WebdavClientContext;
+import com.tingfeng.webdav.client.uil.AppUtil;
 
 import java.io.File;
 import java.io.IOException;
@@ -21,16 +22,7 @@ public class ContentController {
     private WebdavClientContext webdavClientContext;
     private Activity activity;
     private WebView webView;
-    private static AtomicBoolean neeRefresh = new AtomicBoolean(false);
     private ContentController(){
-        new Thread(() -> {
-           while (true){
-               if(neeRefresh.getAndSet(false)){
-                   updateListView();
-               }
-               ThreadUtil.sleep(150);
-           }
-        }).start();
     }
 
     public static ContentController getInstance(Activity activity, WebView webView){
@@ -53,9 +45,10 @@ public class ContentController {
      */
     @JavascriptInterface
     public void list() throws IOException {
-        //Toast.makeText(this.activity, "点击列出目录", Toast.LENGTH_SHORT).show();
         this.activity.runOnUiThread((Runnable) () -> {
-            neeRefresh.set(true);
+            AppUtil.execute(() -> {
+                updateListView();
+            });
         });
     }
 
@@ -65,6 +58,7 @@ public class ContentController {
             list = this.webdavClientContext.list();
         } catch (IOException e) {
             e.printStackTrace();
+            webView.evaluateJavascript("javascript:endLoading()",value -> {});
         }
         if(null != list) {
             List<RemoteFileInfo> finalList = list;
@@ -80,6 +74,8 @@ public class ContentController {
         }
     }
 
+
+
     /**
      * 刷新数据
      * 清理缓存,从源头重新读取数据
@@ -90,10 +86,15 @@ public class ContentController {
     public void refresh(String relativePath) throws IOException {
         this.activity.runOnUiThread((Runnable) () -> {
             this.webdavClientContext.cleanCache(relativePath);
-            try {
-                list();
-            } catch (IOException e) {
-                e.printStackTrace();
+            if(this.webdavClientContext.getCurrentPath().endsWith(relativePath)) {
+                try {
+                    list();
+                } catch (IOException e) {
+                    e.printStackTrace();
+                    webView.evaluateJavascript("javascript:endLoading()",value -> {});
+                }
+            }else{
+                webView.evaluateJavascript("javascript:endLoading()",value -> {});
             }
         });
     }
@@ -107,10 +108,15 @@ public class ContentController {
     public void setCurrentPath(String relativePath,boolean isDir) {
         this.activity.runOnUiThread((Runnable) () -> {
             this.webdavClientContext.setCurrentPath(relativePath, isDir);
-            try {
-                list();
-            } catch (IOException e) {
-                e.printStackTrace();
+            if(isDir) {
+                try {
+                    list();
+                } catch (IOException e) {
+                    e.printStackTrace();
+                    webView.evaluateJavascript("javascript:endLoading()",value -> {});
+                }
+            }else {
+                webView.evaluateJavascript("javascript:endLoading()",value -> {});
             }
         });
     }

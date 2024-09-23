@@ -15,14 +15,14 @@ buildscript {
         maven { url 'https://jitpack.io' }
         // Gradle 插件仓库
         maven { url "https://plugins.gradle.org/m2/" }
-        jcenter()
+        jcenter{url 'https://repo1.maven.org/maven2/'}
         google()//加上这一句
         mavenCentral()
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:4.2.2'
         // Lombok Gradle 插件
-        classpath "io.freefair.gradle:lombok-plugin:8.6"
+        //classpath "io.freefair.gradle:lombok-plugin:8.6"
     }
 }
 
@@ -39,9 +39,9 @@ allprojects {
             url "http://4thline.org/m2"
         }
         maven { url 'https://jitpack.io' }
+        jcenter()
         // Gradle 插件仓库
         maven { url "https://plugins.gradle.org/m2/" }
-        jcenter()
         google()//加上这一句
         mavenCentral()
     }

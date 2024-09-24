@@ -33,8 +33,7 @@
 						<br/>
 						<h4>投屏设备:</h4>
 						<ul id="deviceListUl" class="ui-row" style="width: 100%">
-							<li class="ui-col ui-col-50"></li>
-							<li class="ui-col ui-col-50"></li>
+							<li class="ui-col ui-col-50">搜索中...</li>
 						</ul>
 					</div>
 					<div class="ui-dialog-ft" style="width:90%;height:15%" onclick="contentApi.closePlay()">
@@ -52,8 +51,7 @@
 			</div>
 			<div id="contentListDiv" class="ui-form ui-border-t" style="width:100%;">
 				<ul class="ui-row">
-					<li class="ui-col" style="width:10%;">1</li>
-					<li class="ui-col" style="width:100%;">名称获取页面内容的宽度和高度获取页面内</li>				
+					<li class="ui-col" style="width:100%;">1&emsp;名称获取页面内容的宽度和高度获取页面内</li>				
 					<li class="ui-col" style="width:50%;">类型: 文件夹</li>
 					<li class="ui-col" style="width:50%;">操作：🔄</li>
 				</ul>
@@ -62,8 +60,7 @@
 				</ul>
 				<div style="width: 100%;height: 2px;margin: 5px 5px 5px 0px;background: #EEEEEE;"></div>
 				<ul class="ui-row">
-					<li class="ui-col" style="width:10%;">2</li>
-					<li class="ui-col" style="width:90%;" onclick="loadOrPlay('https://www.baidu.com',false)">名称获取页面内容的宽度和高度获取页面内容的宽度和高度</li>
+					<li class="ui-col" style="width:90%;" onclick="loadOrPlay('https://www.baidu.com',false)">2&emsp;名称获取页面内容的宽度和高度获取页面内容的宽度和高度</li>
 					<li class="ui-col" style="width:50%;">类型: 文件</li>
 					<li class="ui-col" style="width:50%;">操作：▶</li>
 				</ul>
@@ -193,19 +190,18 @@
 			var statusCode = line.statusCode;
 			
 			var str = '<ul class="ui-row" >';
-					str += '<li class="ui-col" style="width:10%;" onclick="loadOrPlay(\'' + relativePath + '\','+ isDir +')">'+ index +'</li>';
-					str += '<li class="ui-col" style="width:90%;" onclick="loadOrPlay(\'' + relativePath + '\','+ isDir +')">'+ name +'</li>';
+					str += '<li class="ui-col" style="width:100%;" onclick="loadOrPlay(\'' + relativePath + '\','+ isDir +')">['+ index + ']&emsp;' + name +'</li>';
 					str += '<li class="ui-col" style="width:50%;">类型: '+ (isDir ? '目录':'文件') +'</li>';
 					str += '<li class="ui-col" style="width:50%;" onclick="operate(\'' + relativePath + '\','+ isDir +')">操作：'+ (isDir ? '🔄':'▶') +'</li>';
 				str += '</ul>';
 				str += '<ul class="ui-row">';
 					str += '<li class="ui-col" style="width:100%;">大小: '+ getFileSizeDescribe(contentLength) 
-					str += ',状态码: ' + statusCode +'</br>创建时间: 2024-09-06 18:05:12</li>';
+					str += ',状态码: ' + statusCode +'</br>创建时间: '+ created +'</li>';
 				str += '</ul>'; 
 				str += '<div style="width: 100%;height: 2px;margin: 5px 5px 5px 0px;background: #EEEEEE;"></div>';
 			return str;
 		}
-
+		
 		function renderContentData(list){
 			//$("#logDiv").html(list);
 			var content = list;
@@ -218,6 +214,22 @@
 			$("#contentListDiv").html(str);
 			endLoading();
 		}
+		
+		function pushToDeviceByName(deviceName){
+			var url = $("#playUrl").text(url);
+			contentApi.pushToDevice(deviceName,url);
+		}
+		
+		function renderDLNADevices(list){
+			var str = '';
+			var arr = eval('(' + list + ')');
+			for(var i = 0; i < 10000 && i < arr.length ;i++){
+				str +='<li class="ui-col ui-col-50" onclick="pushToDeviceByName(\''+ arr[i] +'\')">'+ arr[i] +'</li>';
+			}
+			$('#deviceListUl').html(str);
+		}
+		
+		
 		function initData(){
 			startLoading();
 			contentApi.list();

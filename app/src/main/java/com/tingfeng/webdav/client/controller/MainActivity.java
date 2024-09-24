@@ -16,6 +16,7 @@ import com.example.client.R;
 import com.tingfeng.util.java.base.common.utils.ObjectUtils;
 import com.tingfeng.webdav.client.bean.WebdavConfig;
 import com.tingfeng.webdav.client.uil.ConfigUtil;
+import com.tingfeng.webdav.client.uil.DLNAUtil;
 
 import java.io.File;
 import java.io.IOException;
@@ -31,7 +32,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        myWebView = (WebView) findViewById(R.id.mainWebView);
+        myWebView = findViewById(R.id.mainWebView);
 
         WebSettings settings = myWebView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -110,6 +111,11 @@ public class MainActivity extends Activity {
         }
     }
 
-
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        DLNAUtil.stopSearch(this);
+        System.exit(0);
+    }
 
 }

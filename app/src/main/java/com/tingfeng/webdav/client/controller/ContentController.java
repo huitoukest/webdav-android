@@ -10,9 +10,14 @@ import com.tingfeng.webdav.client.bean.RemoteFileInfo;
 import com.tingfeng.webdav.client.bean.WebdavConfig;
 import com.tingfeng.webdav.client.support.WebdavClientContext;
 import com.tingfeng.webdav.client.uil.AppUtil;
+import com.tingfeng.webdav.client.uil.DLNAUtil;
+
+import org.fourthline.cling.model.meta.Device;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -94,21 +99,62 @@ public class ContentController {
         this.activity.runOnUiThread((Runnable) () -> {
             AppUtil.execute(() -> {
                 String url = "error";
+                List<String> deviceNames = Collections.emptyList();
                 try {
                     HttpServerInfo<SimpleServer> simpleServerHttpServerInfo = this.webdavClientContext.startServer(relativePath);
                     url = simpleServerHttpServerInfo.getUrl();
                     if(simpleServer != null) {
                         simpleServer.getRawServer().stop(2);
                     }
+                    List<Device> currentDevices = DLNAUtil.getCurrentDevices(activity);
+                    DLNAUtil.setDevicesConsumer(list -> {
+                        activity.runOnUiThread(() -> {
+                                List<String> finalDeviceNames = DLNAUtil.getDeviceNames(list);
+                                webView.evaluateJavascript("javascript:renderDLNADevices(\'" + JSON.toJSONString(finalDeviceNames) + "\')", value -> {
+                            });
+                        });
+                    });
+                    deviceNames = DLNAUtil.getDeviceNames(currentDevices);
                     simpleServer = simpleServerHttpServerInfo.getServer();
                 } catch (IOException e) {
                     e.printStackTrace();
                     url = e.getMessage();
                 }finally {
                     String finalUrl = url;
+                    List<String> finalDeviceNames = deviceNames;
                     activity.runOnUiThread(() -> {
+                        webView.evaluateJavascript("javascript:renderDLNADevices(\'" + JSON.toJSONString(finalDeviceNames) + "\')", value -> {});
                         webView.evaluateJavascript("javascript:openPopup(\'" + finalUrl + "\')", value -> {});
                     });
+                }
+            });
+        });
+    }
+
+    @JavascriptInterface
+    public void pushToDevice(String deviceName,String url){
+        this.activity.runOnUiThread(() -> {
+            AppUtil.execute(() -> {
+                AtomicBoolean closed = new AtomicBoolean(false);
+                startLoading();
+                try{
+                    List<Device> currentDevices = DLNAUtil.getCurrentDevices(activity);
+                    Device device = DLNAUtil.findDeviceByName(currentDevices, deviceName);
+                    DLNAUtil.push(device,url,isOk -> {
+                        closed.set(true);
+                        DLNAUtil.stopSearch(activity);
+                        endLoading();
+                    });
+                }catch (Exception e){
+                    e.printStackTrace();
+                }finally {
+                    long star = System.currentTimeMillis();
+                    while ((System.currentTimeMillis() - star) < 10000 && !closed.get()){
+                        ThreadUtil.sleep(200);
+                    }
+                    if(!closed.get()) {
+                        endLoading();
+                    }
                 }
             });
         });

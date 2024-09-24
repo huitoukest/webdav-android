@@ -2,6 +2,8 @@ package com.tingfeng.webdav.client.controller;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
@@ -17,6 +19,7 @@ import com.tingfeng.webdav.client.uil.ConfigUtil;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
 
 public class MainActivity extends Activity {
 
@@ -32,7 +35,28 @@ public class MainActivity extends Activity {
 
         WebSettings settings = myWebView.getSettings();
         settings.setJavaScriptEnabled(true);
-        myWebView.setWebViewClient(new WebViewClient());
+        myWebView.setWebViewClient(new WebViewClient(){
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if(!url.startsWith("http://") && !url.startsWith("https://")){
+                    return false;
+                }
+                // 创建一个Intent，设置其动作为查看（android.intent.action.VIEW）
+                Intent intent = new Intent();
+                intent.setAction("android.intent.action.VIEW");
+                Uri contentUrl = Uri.parse(url);
+                String type = "video/*";
+                if(Arrays.asList("mp4,mkv,av1,av1,mov,ts,flv").stream().anyMatch(it -> url.endsWith(it))){
+                    type = "video/*";
+                }else if(Arrays.asList("mp3,aac,ogg,wma").stream().anyMatch(it -> url.endsWith(it))){
+                    type = "audio/*";
+                }
+                intent.setDataAndType(contentUrl,type);
+                // 启动Activity，这将导致系统选择一个应用来打开URL，通常是浏览器
+                startActivity(intent);
+                return true; // 返回true表示已经处理了该请求，不再让WebView加载URL
+            }
+        });
         //API 17以前addJavascriptInterface的直接添加; api17之后需要添加注解，否则addJavascriptInterface方法会失效。
         myWebView.addJavascriptInterface(this, "loginApi");
         myWebView.loadUrl("file:android_asset/page/index.html");
@@ -43,6 +67,7 @@ public class MainActivity extends Activity {
                 .build());
         //doSomethingWriteToDisk();
         StrictMode.setThreadPolicy(old);*/
+
     }
 
     @SuppressLint("JavascriptInterface")

@@ -17,30 +17,19 @@
 			function goBack() {
 				window.history.back();
 			}
+			function closePoupe(){
+				window.parent.document.getElementById('popup').style.display = 'none';
+				window.parent.document.getElementById('contentDiv').style.display = 'block';
+				window.parent.startLoading();
+				window.parent.contentApi.closePlay();
+			}
         </script>
     </head>
     <body style="width:100%;height:100%">
 		<div id="loadingDiv" class="ui-progress" style="display:none;width:100%;height:100%">
 			<span id ="loadingSpan" style="width:30%;height:6%;margin-top:45%;margin-left:0%" ></span>
 		</div>
-		<div id="contentDiv" class="ui-form ui-border-t" style="width:100%">
-			<div class="ui-dialog show" style="width:90%;height:90%">
-				<div class="ui-dialog-cnt" style="width:90%;height:90%">
-					<div class="ui-dialog-bd" style="width:90%;height:80%">
-						<h4>播放地址:</h4>
-						<button type="button" data-role="button">本地播放</button>
-						<h4>投屏设备:</h4>
-						<ul id="deviceListUl" class="ui-row" style="width: 100%">
-							<li class="ui-col ui-col-50">5asdsdsd0</li>
-							<li class="ui-col ui-col-50">5adfasdfsdf0</li>
-						</ul>
-					</div>
-					<div class="ui-dialog-ft" style="width:90%;height:15%" onclick="goBack()">
-						<button type="button" data-role="button">关闭</button>
-					</div>
-				</div>
-			</div>
-		</div>
+
     </body>
     <script>
 		// 获取页面内容的宽度和高度
@@ -61,6 +50,10 @@
 			if(dis != "none"){
 				setTimeout(showLoading, 100);
 			}
+		}
+		
+		function initPlayUrl(url){
+			$("#playUrl").attr("href",url);
 		}
     </script>
 </html>

@@ -3,10 +3,10 @@ package com.tingfeng.webdav.client.uil;
 import android.util.Log;
 
 import com.tingfeng.util.java.base.common.utils.string.StringUtils;
+import com.tingfeng.webdav.client.bean.HttpServerInfo;
 import com.tingfeng.webdav.client.bean.StreamInfo;
 import com.tingfeng.webdav.client.bean.StreamReadParam;
 
-import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -15,7 +15,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Optional;
 import java.util.concurrent.Executors;
-import java.util.function.Consumer;
 import java.util.function.Function;
 
 import cn.hutool.core.io.FileUtil;
@@ -41,11 +40,11 @@ public class HttpServer {
         //showUrlDialog2("https://www.baidu.com",null);
     }
 
-    public static SimpleServer startServer(Function<StreamReadParam, StreamInfo> inputStreamCallback, String fileName, Consumer<WindowEvent> closeEvent){
+    public static HttpServerInfo<SimpleServer> startServer(Function<StreamReadParam, StreamInfo> inputStreamCallback, String fileName){
         //URLEncoder.encode(file.getName(),"")
         String fileMapName = String.format("/%s.%s", System.currentTimeMillis(), FileUtil.extName(fileName));
         if(simpleServer != null){
-            return null;
+            simpleServer.getRawServer().stop(3);
         }
         simpleServer = HttpUtil.createServer(8888)
                 .setExecutor(Executors.newFixedThreadPool(6))
@@ -63,7 +62,10 @@ public class HttpServer {
             simpleServer.getRawServer().stop(1);
             simpleServer = null;
         });*/
-        return simpleServer;
+        HttpServerInfo<SimpleServer> httpServerInfo = new HttpServerInfo();
+        httpServerInfo.setServer(simpleServer);
+        httpServerInfo.setUrl(url);
+        return httpServerInfo;
     }
 
     /*public static void showUrlDialog(String url,Consumer<WindowEvent> windowCloseEventHandler){
@@ -284,7 +286,7 @@ public class HttpServer {
         Long end = reqEnd;
         long length = streamInfo.getTotalLength();
         //end = Math.min(end, start + length - 1);
-        boolean isCommonDownload = StringUtils.isEmpty(range) ||  !range.contains("bytes=") || !range.contains("-");
+        boolean isCommonDownload = range == null || range.isEmpty() ||  !range.contains("bytes=") || !range.contains("-");
         long contentLength = streamInfo.getContentLength();
         response.setHeader("Accept-Ranges", "bytes");
         String respRange = "";

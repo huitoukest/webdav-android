@@ -5,6 +5,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
 import com.alibaba.fastjson.JSON;
+import com.tingfeng.webdav.client.bean.HttpServerInfo;
 import com.tingfeng.webdav.client.bean.RemoteFileInfo;
 import com.tingfeng.webdav.client.bean.WebdavConfig;
 import com.tingfeng.webdav.client.support.WebdavClientContext;
@@ -16,12 +17,14 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import cn.hutool.core.thread.ThreadUtil;
+import cn.hutool.http.server.SimpleServer;
 
 public class ContentController {
     private static ContentController INSTANCE;
     private WebdavClientContext webdavClientContext;
     private Activity activity;
     private WebView webView;
+    private static SimpleServer simpleServer;
     private ContentController(){
     }
 
@@ -58,7 +61,7 @@ public class ContentController {
             list = this.webdavClientContext.list();
         } catch (IOException e) {
             e.printStackTrace();
-            webView.evaluateJavascript("javascript:endLoading()",value -> {});
+            endLoading();
         }
         if(null != list) {
             List<RemoteFileInfo> finalList = list;
@@ -74,7 +77,58 @@ public class ContentController {
         }
     }
 
+    private void endLoading(){
+        activity.runOnUiThread(() -> {
+            webView.evaluateJavascript("javascript:endLoading()",value -> {});
+        });
+    }
 
+    private void startLoading(){
+        activity.runOnUiThread(() -> {
+            webView.evaluateJavascript("javascript:startLoading()",value -> {});
+        });
+    }
+
+    @JavascriptInterface
+    public void showPlay(String relativePath){
+        this.activity.runOnUiThread((Runnable) () -> {
+            AppUtil.execute(() -> {
+                String url = "error";
+                try {
+                    HttpServerInfo<SimpleServer> simpleServerHttpServerInfo = this.webdavClientContext.startServer(relativePath);
+                    url = simpleServerHttpServerInfo.getUrl();
+                    if(simpleServer != null) {
+                        simpleServer.getRawServer().stop(2);
+                    }
+                    simpleServer = simpleServerHttpServerInfo.getServer();
+                } catch (IOException e) {
+                    e.printStackTrace();
+                    url = e.getMessage();
+                }finally {
+                    String finalUrl = url;
+                    activity.runOnUiThread(() -> {
+                        webView.evaluateJavascript("javascript:openPopup(\'" + finalUrl + "\')", value -> {});
+                    });
+                }
+            });
+        });
+    }
+
+    @JavascriptInterface
+    public void closePlay(){
+        this.activity.runOnUiThread((Runnable) () -> {
+            AppUtil.execute(() -> {
+                try{
+                    if(simpleServer != null) {
+                        simpleServer.getRawServer().stop(2);
+                    }
+                }finally {
+                    this.activity.runOnUiThread(() -> webView.evaluateJavascript("javascript:closePopup()", value -> {}));
+                    endLoading();
+                }
+            });
+        });
+    }
 
     /**
      * 刷新数据

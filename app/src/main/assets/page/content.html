@@ -13,12 +13,36 @@
 	    <script src="zepto-selector.js"></script>
 	    <!-- 引入 FrozenUI -->
         <link rel="stylesheet" href="frozen.2.0.0.css"/>
+		<style>
+	   </style>
     </head>
     <body style="width:100%;height:100%">
 		<div id="loadingDiv" class="ui-progress" style="display:none;width:100%;height:100%">
 			<span id ="loadingSpan" style="width:30%;height:6%;margin-top:45%;margin-left:0%" ></span>
 		</div>
 		<div id="logDiv"></div>
+		<div id="playDialogDiv" class="ui-form ui-border-t" style="width:100%;display:none">
+			<div class="ui-dialog show" style="width:100%;height:100%%">
+				<div class="ui-dialog-cnt" style="width:90%;height:80%">
+					<div class="ui-dialog-bd" style="width:90%;height:80%;-webkit-box-align: baseline;text-align: left;padding-left:2%;-webkit-box-pack: initial;">
+						<h4>本地播放地址:</h4>
+							<a id= "localplayUrl" href="" >_</a>
+						<br/>
+						<h4>远程播放地址:</h4>
+						<a id= "playUrl" href="" >_</a>
+						<br/>
+						<h4>投屏设备:</h4>
+						<ul id="deviceListUl" class="ui-row" style="width: 100%">
+							<li class="ui-col ui-col-50"></li>
+							<li class="ui-col ui-col-50"></li>
+						</ul>
+					</div>
+					<div class="ui-dialog-ft" style="width:90%;height:15%" onclick="contentApi.closePlay()">
+						<button type="button" data-role="button">关闭</button>
+					</div>
+				</div>
+			</div>
+		</div>
 		<div id="contentDiv" class="ui-form ui-border-t" style="width:100%;">
 			<div class="ui-form ui-border-t" style="width:100%;">
 				<ul class="ui-row" style="background: #DDDDDD; text-align: center;font-weight: 600;">
@@ -39,7 +63,7 @@
 				<div style="width: 100%;height: 2px;margin: 5px 5px 5px 0px;background: #EEEEEE;"></div>
 				<ul class="ui-row">
 					<li class="ui-col" style="width:10%;">2</li>
-					<li class="ui-col" style="width:90%;">名称获取页面内容的宽度和高度获取页面内容的宽度和高度</li>
+					<li class="ui-col" style="width:90%;" onclick="loadOrPlay('https://www.baidu.com',false)">名称获取页面内容的宽度和高度获取页面内容的宽度和高度</li>
 					<li class="ui-col" style="width:50%;">类型: 文件</li>
 					<li class="ui-col" style="width:50%;">操作：▶</li>
 				</ul>
@@ -69,6 +93,40 @@
 				setTimeout(showLoading, 100);
 			}
 		}
+		//执行iframe中函数,走文件加载iframe有跨域问题，此法不通
+		//参数分别为iframe的id、方法名称、方法参数
+		var callIframeF = function (v_frmName, v_mymethod, v_params) {
+			if (document.getElementById(v_frmName)) {
+
+				var fn = document.getElementById(v_frmName).contentWindow[v_mymethod];
+
+				if (fn) {
+					if (v_params == null)
+						return fn();
+					else {
+						return fn.apply(this, v_params);
+					}
+				}
+				return null;
+			}
+		}
+
+		function openPopup(url){
+			$('#playDialogDiv').show();
+    		$('#contentDiv').hide();
+    		$("#playUrl").attr("href",url);
+    		$("#playUrl").text(url);
+    		var localUrl = "http://127.0.0.1:8888/" + url.split("8888/")[1];
+			$("#localplayUrl").attr("href",localUrl);
+    		$("#localplayUrl").text(localUrl);
+    		endLoading();
+		}
+		
+		function closePopup(){
+			$('#playDialogDiv').hide();
+    		$('#contentDiv').show();
+    		endLoading();
+		}
 		
 		function getFileSizeDescribe(size){
 			if(size < 0){
@@ -97,22 +155,27 @@
 		}
 
 		function operate(relativePath,isDir){
-			if(isDir){
-				//清理缓存
 				$("#loadingDiv").show();
 				setTimeout(showLoading, 100);
 				$("#contentDiv").hide();
+			if(isDir){
+				//清理缓存
 				contentApi.refresh(relativePath);
 			}else{
 				//弹窗播放
+				contentApi.showPlay(relativePath);
 			}
 		}
-
+		function startLoading(){
+			$("#loadingDiv").show();
+			setTimeout(showLoading, 100);
+			$("#contentDiv").hide();
+		}
 		function endLoading(){
 			$("#loadingDiv").hide();
 			$("#contentDiv").show();
 		}
-
+		
 		function renderLine(line,index){
 			var created = line.created;
 			var isDir = line.dir;
@@ -156,6 +219,7 @@
 			endLoading();
 		}
 		function initData(){
+			startLoading();
 			contentApi.list();
 		}
 		initData();

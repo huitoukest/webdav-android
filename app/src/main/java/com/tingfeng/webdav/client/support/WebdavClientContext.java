@@ -4,6 +4,7 @@ package com.tingfeng.webdav.client.support;
 import com.thegrizzlylabs.sardineandroid.DavResource;
 import com.thegrizzlylabs.sardineandroid.Sardine;
 import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine;
+import com.tingfeng.webdav.client.bean.HttpServerInfo;
 import com.tingfeng.webdav.client.bean.RemoteFileInfo;
 import com.tingfeng.webdav.client.bean.StreamInfo;
 import com.tingfeng.webdav.client.bean.WebdavConfig;
@@ -26,6 +27,7 @@ import java.util.stream.Collectors;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.http.server.SimpleServer;
 
 
 public class WebdavClientContext {
@@ -175,13 +177,15 @@ public class WebdavClientContext {
         if(start == null){
             headers.remove("range");
         }
-
+        RemoteFileInfo remoteFileInfo = indexToResMap.values()
+                .stream().filter(it -> url.endsWith(it.getRelativePath()))
+                .findFirst().orElse(null);
         InputStream inputStream = this.getSardine().get(encodeUrl, headers);
         StreamInfo streamInfo = new StreamInfo();
         streamInfo.setInputStream(inputStream);
-        /*if(inputStream instanceof ContentLengthInputStream){
-            streamInfo.setContentLength(((ContentLengthInputStream) inputStream).getLength());
-        }else */if(start != null && end != null) {
+        if(null != remoteFileInfo){
+            streamInfo.setContentLength(remoteFileInfo.getContentLength());
+        }else if(start != null && end != null) {
             streamInfo.setContentLength(end - start + 1);
         }else {
             streamInfo.setContentLength(0);
@@ -189,9 +193,11 @@ public class WebdavClientContext {
         return streamInfo;
     }
 
-    public void startServer(int index) throws IOException {
-        RemoteFileInfo remoteFileInfo = indexToResMap.get(index);
-        HttpServer.startServer(streamReadParam -> {
+    public HttpServerInfo<SimpleServer> startServer(String relativePath) throws IOException {
+        RemoteFileInfo remoteFileInfo = indexToResMap.values()
+                .stream().filter(it -> it.getRelativePath().equals(relativePath))
+                .findFirst().orElse(null);
+        return HttpServer.startServer(streamReadParam -> {
             try {
                 String url = this.rootPath + remoteFileInfo.getRelativePath();
                 url = toStanderUrl(url);
@@ -203,7 +209,7 @@ public class WebdavClientContext {
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
-        },remoteFileInfo.getDisplayName(),event -> this.setTvMode(false));
+        },remoteFileInfo.getDisplayName());
     }
 
     public static String toStanderUrl(String url){

@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    package="com.example.client">
+    package="com.tingfeng.webdav">
 
     <application
         android:allowBackup="true"
-        android:label="MainActivity"
+        android:label="听风云盘"
         android:supportsRtl="true"
+        android:icon="@mipmap/paidaxing"
         tools:targetApi="31">
         <activity
             android:name="com.tingfeng.webdav.client.controller.MainActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>

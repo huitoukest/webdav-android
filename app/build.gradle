@@ -7,8 +7,8 @@ android {
     compileSdk 28
 
     defaultConfig {
-        applicationId "com.example.myapplication"
-        minSdk 26
+        applicationId "com.tingfeng.webdav"
+        minSdk 24
         targetSdk 28
         versionCode 1
         versionName "1.0"

@@ -30,7 +30,7 @@ import cn.hutool.http.server.SimpleServer;
 
 public class HttpServer {
 
-    static final int BUFFER_SIZE = 81920;
+    static final int BUFFER_SIZE = 10240;
     private static SimpleServer simpleServer;
     public static void main(String[] args) throws FileNotFoundException {
         /*File file = new File("F:\\videos\\tv_series\\知否2018-78集4k/知否知否应是绿肥红瘦.2018.S01E04.mp4");
@@ -317,7 +317,7 @@ public class HttpServer {
                     @Override
                     public void progress(long total, long progressSize) {
                         //限速
-                        if(total % 10240 == 0){
+                        if(total % 20480 == 0){
                             ThreadUtil.sleep(1);
                         }
                     }

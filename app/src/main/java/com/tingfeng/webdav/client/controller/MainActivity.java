@@ -12,8 +12,8 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 import com.alibaba.fastjson.JSON;
-import com.example.client.R;
 import com.tingfeng.util.java.base.common.utils.ObjectUtils;
+import com.tingfeng.webdav.R;
 import com.tingfeng.webdav.client.bean.WebdavConfig;
 import com.tingfeng.webdav.client.uil.ConfigUtil;
 import com.tingfeng.webdav.client.uil.DLNAUtil;

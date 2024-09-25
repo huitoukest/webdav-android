@@ -65,7 +65,7 @@ public class WebdavClientContext {
                             .build();*/
                     //httpClientBuilder.setDefaultCredentialsProvider(createDefaultCredentialsProvider(globleWebdavConfig.getUserName(), globleWebdavConfig.getPassword(), null, null));
                     sardine = new OkHttpSardine();
-                    sardine.setCredentials(globleWebdavConfig.getUserName(), globleWebdavConfig.getPassword());
+                    sardine.setCredentials(globleWebdavConfig.getUserName(), globleWebdavConfig.getPassword(), true);
                     //this.sardine = SardineFactory.begin(globleWebdavConfig.getUserName(), globleWebdavConfig.getPassword());
                     //手动实现不校验https证书的逻辑
                     //this.sardine = new SardineImpl(httpClientBuilder);

@@ -114,14 +114,13 @@ public class ContentController {
                             });
                         });
                     });
-                    deviceNames = DLNAUtil.getDeviceNames(currentDevices);
                     simpleServer = simpleServerHttpServerInfo.getServer();
                 } catch (IOException e) {
                     e.printStackTrace();
                     url = e.getMessage();
                 }finally {
                     String finalUrl = url;
-                    List<String> finalDeviceNames = deviceNames;
+                    List<String> finalDeviceNames = DLNAUtil.getDeviceNames(DLNAUtil.getCurrentDevices(activity));
                     activity.runOnUiThread(() -> {
                         webView.evaluateJavascript("javascript:renderDLNADevices(\'" + JSON.toJSONString(finalDeviceNames) + "\')", value -> {});
                         webView.evaluateJavascript("javascript:openPopup(\'" + finalUrl + "\')", value -> {});

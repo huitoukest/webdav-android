@@ -70,11 +70,22 @@ dependencies {
     implementation 'com.github.thegrizzlylabs:sardine-android:0.8'
     api 'com.alibaba:fastjson:1.2.52'
     implementation 'org.fourthline.cling:cling-support:2.1.2'
-    api 'org.eclipse.jetty:jetty-server:9.2.15'
-    api 'org.eclipse.jetty:jetty-servlet:9.2.15'
-    api 'org.eclipse.jetty:jetty-client:9.2.15'
-    api 'org.seamless.jetty:seamless-http:1.1.2'
-    implementation files('src\\main\\lib\\java_rt_slim.jar')
+    /*api 'org.eclipse.jetty:jetty-server:9.4.56.v20240826'
+    api 'org.eclipse.jetty:jetty-servlet:9.4.56.v20240826'
+    api 'org.eclipse.jetty:jetty-client:9.4.56.v20240826'
+    api 'org.seamless.jetty:seamless-http:1.1.2'*/
+    implementation files('src\\main\\lib\\javax.servlet-api-3.1.0.jar')
+    //cling 2.1.2依赖的jetty版本就是 8.1.22.v20160922
+    implementation files('src\\main\\lib\\jetty-client-8.1.22.v20160922.jar')
+    implementation files('src\\main\\lib\\jetty-server-8.1.22.v20160922.jar')
+    implementation files('src\\main\\lib\\jetty-servlet-8.1.22.v20160922.jar')
+    implementation files('src\\main\\lib\\jetty-util-8.1.22.v20160922.jar')
+    implementation files('src\\main\\lib\\jetty-http-8.1.22.v20160922.jar')
+    implementation files('src\\main\\lib\\jetty-websocket-8.1.22.v20160922.jar')
+    implementation files('src\\main\\lib\\jetty-io-8.1.22.v20160922.jar')
+    implementation files('src\\main\\lib\\jetty-security-8.1.22.v20160922.jar')
+    implementation files('src\\main\\lib\\java_rt_sun_net.jar')
+    //implementation files('src\\main\\lib\\seamless-http-1.1.2.jar')
 }
 //api 'org.fourthline.cling:cling-support:2.1.2'
 //dependencies 中 api支持级联依赖,implementation不支持级联

@@ -11,6 +11,7 @@ import com.tingfeng.webdav.client.bean.WebdavConfig;
 import com.tingfeng.webdav.client.support.WebdavClientContext;
 import com.tingfeng.webdav.client.uil.AppUtil;
 import com.tingfeng.webdav.client.uil.DLNAUtil;
+import com.tingfeng.webdav.client.uil.IpUtil;
 
 import org.fourthline.cling.model.meta.Device;
 
@@ -101,7 +102,7 @@ public class ContentController {
                 String url = "error";
                 List<String> deviceNames = Collections.emptyList();
                 try {
-                    HttpServerInfo<SimpleServer> simpleServerHttpServerInfo = this.webdavClientContext.startServer(relativePath);
+                    HttpServerInfo<SimpleServer> simpleServerHttpServerInfo = this.webdavClientContext.startServer(IpUtil.getWifiIp(activity),relativePath);
                     url = simpleServerHttpServerInfo.getUrl();
                     if(simpleServer != null) {
                         simpleServer.getRawServer().stop(2);

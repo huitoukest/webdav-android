@@ -1,5 +1,6 @@
 package com.tingfeng.webdav.client.uil;
 
+import android.app.Activity;
 import android.util.Log;
 
 import com.tingfeng.util.java.base.common.utils.string.StringUtils;
@@ -40,7 +41,7 @@ public class HttpServer {
         //showUrlDialog2("https://www.baidu.com",null);
     }
 
-    public static HttpServerInfo<SimpleServer> startServer(Function<StreamReadParam, StreamInfo> inputStreamCallback, String fileName){
+    public static HttpServerInfo<SimpleServer> startServer(String ip,Function<StreamReadParam, StreamInfo> inputStreamCallback, String fileName){
         //URLEncoder.encode(file.getName(),"")
         String fileMapName = String.format("/%s.%s", System.currentTimeMillis(), FileUtil.extName(fileName));
         if(simpleServer != null){
@@ -54,10 +55,11 @@ public class HttpServer {
                         partDownFile(req, response, inputStreamCallback, outputStream);
                     } catch (Exception e) {
                         e.printStackTrace();
+                        response.close();
                     }
                 });
         simpleServer.start();
-        String url = String.format(String.format("http://%s:8888", IpUtil.getLocalIpV4()) + fileMapName);
+        String url = String.format(String.format("http://%s:8888", ip) + fileMapName);
         /*showUrlDialog(url, e -> {
             simpleServer.getRawServer().stop(1);
             simpleServer = null;
@@ -329,12 +331,15 @@ public class HttpServer {
                 });
             }
         } catch (Exception e) {
+            e.printStackTrace();
             //如果不是客户端终止的连接
             if(!(e instanceof IOException)){
                 response.setHeader("status", HttpStatus.HTTP_NOT_FOUND + "");
-                e.printStackTrace();
-                Log.e("文件服务器异常",e.getMessage());
             }
+        }finally {
+            /*if (streamInfo.getResponse() != null) {
+                streamInfo.getResponse().close();
+            }*/
         }
     }
 

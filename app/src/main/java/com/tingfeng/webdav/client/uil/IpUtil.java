@@ -1,5 +1,11 @@
 package com.tingfeng.webdav.client.uil;
 
+import android.app.Activity;
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
 import android.util.Log;
 
 import java.net.Inet4Address;
@@ -74,5 +80,28 @@ public class IpUtil {
             return "";
         }
         return ipv4Address.get(0);
+    }
+
+    public static String getWifiIp(Activity activity){
+        WifiManager wifiManager = (WifiManager) activity.getSystemService(Context.WIFI_SERVICE);
+        ConnectivityManager connectivityManager = (ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE);
+        NetworkInfo networkInfo = connectivityManager.getActiveNetworkInfo();
+        if (networkInfo != null && networkInfo.isConnected()) {
+            // 网络可用
+            // 在这里可以执行相关操作
+            Log.d("Network", "网络可用");
+            WifiInfo wifiInfo = wifiManager.getConnectionInfo();
+            int ip = wifiInfo.getIpAddress();
+            String ipAddress = getIp(ip);
+            return ipAddress;
+        }
+        return "127.0.0.1";
+    }
+
+    public static String getIp(int value){
+        //返回整型地址转换成“*.*.*.*”地址
+        return String.format("%d.%d.%d.%d",
+                (value & 0xff), (value >> 8 & 0xff),
+                (value >> 16 & 0xff), (value >> 24 & 0xff));
     }
 }

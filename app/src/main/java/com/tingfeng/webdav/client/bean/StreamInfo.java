@@ -2,7 +2,10 @@ package com.tingfeng.webdav.client.bean;
 
 import java.io.InputStream;
 
+import okhttp3.Response;
+
 public class StreamInfo {
+    private Response response;
     private InputStream inputStream;
     /**
      * 此次流输出的文件大小,0表示为不限制流
@@ -54,5 +57,13 @@ public class StreamInfo {
 
     public void setStatusCode(Integer statusCode) {
         this.statusCode = statusCode;
+    }
+
+    public Response getResponse() {
+        return response;
+    }
+
+    public void setResponse(Response response) {
+        this.response = response;
     }
 }

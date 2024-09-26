@@ -12,6 +12,7 @@ import com.tingfeng.webdav.client.support.WebdavClientContext;
 import com.tingfeng.webdav.client.uil.AppUtil;
 import com.tingfeng.webdav.client.uil.DLNAUtil;
 import com.tingfeng.webdav.client.uil.IpUtil;
+import com.tingfeng.webdav.client.uil.JsUtil;
 
 import org.fourthline.cling.model.meta.Device;
 
@@ -68,7 +69,7 @@ public class ContentController {
             list = this.webdavClientContext.list();
         } catch (IOException e) {
             e.printStackTrace();
-            endLoading();
+            JsUtil.endLoading(activity, webView);
         }
         if(null != list) {
             List<RemoteFileInfo> finalList = list;
@@ -84,17 +85,7 @@ public class ContentController {
         }
     }
 
-    private void endLoading(){
-        activity.runOnUiThread(() -> {
-            webView.evaluateJavascript("javascript:endLoading()",value -> {});
-        });
-    }
 
-    private void startLoading(){
-        activity.runOnUiThread(() -> {
-            webView.evaluateJavascript("javascript:startLoading()",value -> {});
-        });
-    }
 
     @JavascriptInterface
     public void showPlay(String relativePath){
@@ -139,14 +130,14 @@ public class ContentController {
         this.activity.runOnUiThread(() -> {
             AppUtil.execute(() -> {
                 AtomicBoolean closed = new AtomicBoolean(false);
-                startLoading();
+                JsUtil.startLoading(activity, webView);
                 try{
                     List<Device> currentDevices = DLNAUtil.getCurrentDevices(activity);
                     Device device = DLNAUtil.findDeviceByName(currentDevices, deviceName);
                     DLNAUtil.push(device,url,isOk -> {
                         closed.set(true);
                         DLNAUtil.stopSearch(activity);
-                        endLoading();
+                        JsUtil.endLoading(activity, webView);
                     });
                 }catch (Exception e){
                     e.printStackTrace();
@@ -156,7 +147,7 @@ public class ContentController {
                         ThreadUtil.sleep(200);
                     }
                     if(!closed.get()) {
-                        endLoading();
+                        JsUtil.endLoading(activity, webView);
                     }
                 }
             });
@@ -166,7 +157,7 @@ public class ContentController {
     @JavascriptInterface
     public void closePlay(){
         this.activity.runOnUiThread((Runnable) () -> {
-            startLoading();
+            JsUtil.startLoading(activity, webView);
             AppUtil.execute(() -> {
                 try{
                     if(simpleServer != null) {
@@ -174,7 +165,7 @@ public class ContentController {
                     }
                 }finally {
                     this.activity.runOnUiThread(() -> webView.evaluateJavascript("javascript:closePopup()", value -> {}));
-                    endLoading();
+                    JsUtil.endLoading(activity, webView);
                 }
             });
         });

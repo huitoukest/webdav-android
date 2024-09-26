@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.http.server.SimpleServer;
 
@@ -102,11 +103,12 @@ public class ContentController {
                 String url = "error";
                 List<String> deviceNames = Collections.emptyList();
                 try {
-                    HttpServerInfo<SimpleServer> simpleServerHttpServerInfo = this.webdavClientContext.startServer(IpUtil.getWifiIp(activity),relativePath);
-                    url = simpleServerHttpServerInfo.getUrl();
+                    //HttpServerInfo<SimpleServer> simpleServerHttpServerInfo = this.webdavClientContext.startServer(IpUtil.getWifiIp(activity),relativePath);
+                    url = this.webdavClientContext.getPlayUrl(relativePath);
+                    /*url = simpleServerHttpServerInfo.getUrl();
                     if(simpleServer != null) {
                         simpleServer.getRawServer().stop(2);
-                    }
+                    }*/
                     List<Device> currentDevices = DLNAUtil.getCurrentDevices(activity);
                     DLNAUtil.setDevicesConsumer(list -> {
                         activity.runOnUiThread(() -> {
@@ -115,16 +117,17 @@ public class ContentController {
                             });
                         });
                     });
-                    simpleServer = simpleServerHttpServerInfo.getServer();
-                } catch (IOException e) {
+                    //simpleServer = simpleServerHttpServerInfo.getServer();
+                } catch (Exception e) {
                     e.printStackTrace();
                     url = e.getMessage();
                 }finally {
                     String finalUrl = url;
                     List<String> finalDeviceNames = DLNAUtil.getDeviceNames(DLNAUtil.getCurrentDevices(activity));
+                    String fileName = FileUtil.getName(relativePath);
                     activity.runOnUiThread(() -> {
                         webView.evaluateJavascript("javascript:renderDLNADevices(\'" + JSON.toJSONString(finalDeviceNames) + "\')", value -> {});
-                        webView.evaluateJavascript("javascript:openPopup(\'" + finalUrl + "\')", value -> {});
+                        webView.evaluateJavascript("javascript:openPopup(\'" + finalUrl + "\',\'"+ fileName +"\',null)", value -> {});
                     });
                 }
             });
@@ -163,6 +166,7 @@ public class ContentController {
     @JavascriptInterface
     public void closePlay(){
         this.activity.runOnUiThread((Runnable) () -> {
+            startLoading();
             AppUtil.execute(() -> {
                 try{
                     if(simpleServer != null) {

@@ -6,7 +6,9 @@ import com.thegrizzlylabs.sardineandroid.util.SardineUtil;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
+import okhttp3.ConnectionPool;
 import okhttp3.Credentials;
 import okhttp3.Headers;
 import okhttp3.HttpUrl;
@@ -17,10 +19,17 @@ import okhttp3.Response;
 
 public class OKHttpUtil {
     private static OkHttpClient okHttpClient;
+    private static ConnectionPool HTTP_POOL = new ConnectionPool(5, 5, TimeUnit.SECONDS);
 
     public static OkHttpClient getClient(String username,String password){
         if(okHttpClient == null){
-            OkHttpClient.Builder builder = new OkHttpClient.Builder();
+            OkHttpClient.Builder builder = new OkHttpClient.Builder()
+                    .connectionPool(HTTP_POOL)
+                    .connectTimeout(30,TimeUnit.SECONDS)
+                    .readTimeout(1,TimeUnit.DAYS)
+                    .writeTimeout(1,TimeUnit.DAYS)
+                    .retryOnConnectionFailure(true)
+                    ;
             builder.addInterceptor(new AuthenticationInterceptor(username, password));
             okHttpClient = builder.build();
         }

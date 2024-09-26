@@ -36,6 +36,13 @@ public class DLNAUtil {
     private static RegistryListener deviceRegistryListener;
     private static ServiceConnection serviceConnection;
     static {
+        new Thread(() -> initConnection()).start();
+    }
+
+    private static void initConnection(){
+        if(serviceConnection != null){
+            return;
+        }
         deviceRegistryListener = new DefaultRegistryListener() {
             @Override
             public void deviceAdded(Registry registry, Device device) {
@@ -71,14 +78,15 @@ public class DLNAUtil {
                 // 搜索所有的设备
                 upnpService.getControlPoint().search();
             }
+
             public void onServiceDisconnected(ComponentName className) {
                 upnpService = null;
             }
         };
     }
 
-
     public static void startSearch(Activity activity){
+        initConnection();
         // This will start the UPnP service if it wasn't already started
         activity.getApplicationContext().bindService(new Intent(activity, AndroidUpnpServiceImpl.class),
                 serviceConnection, Context.BIND_AUTO_CREATE);

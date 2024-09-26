@@ -1,6 +1,9 @@
 package com.tingfeng.webdav.client.support;
 
 
+import android.util.Log;
+
+import com.alibaba.fastjson.JSON;
 import com.thegrizzlylabs.sardineandroid.DavResource;
 import com.thegrizzlylabs.sardineandroid.Sardine;
 import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine;
@@ -181,26 +184,29 @@ public class WebdavClientContext {
         if(end == null){
             range = String.format("bytes=%s-", start);
         }
-        headers.put("range",range);
+        headers.put("Range",range);
         if(start == null){
-            headers.remove("range");
+            headers.remove("Range");
         }
+        headers.put("Connection","Keep-Alive");
         /*RemoteFileInfo remoteFileInfo = indexToResMap.values()
                 .stream().filter(it -> url.endsWith(it.getRelativePath()))
                 .findFirst().orElse(null);*/
+        //Log.i("读取流参数:", JSON.toJSONString(headers));
         StreamInfo streamInfo = new StreamInfo();
         Response response = OKHttpUtil.getResponse(encodeUrl, globleWebdavConfig.getUserName(), globleWebdavConfig.getPassword(), headers);
+        //Log.i("响应参数:", JSON.toJSONString(response.headers()));
         streamInfo.setResponse(response);
-
+        streamInfo.setStatusCode(response.code());
         ResponseBody body = response.body();
         InputStream inputStream = body.byteStream();
         streamInfo.setInputStream(inputStream);
-        if(null != response){
+        if(body != null){
             streamInfo.setContentLength(body.contentLength());
         }else if(start != null && end != null) {
             streamInfo.setContentLength(end - start + 1);
         }else {
-            streamInfo.setContentLength(0);
+            streamInfo.setContentLength(-1);
         }
         return streamInfo;
     }
@@ -214,9 +220,12 @@ public class WebdavClientContext {
                 String url = this.rootPath + remoteFileInfo.getRelativePath();
                 url = toStanderUrl(url);
                 StreamInfo streamInfo = read(url, streamReadParam.getStart(), streamReadParam.getEnd());
-                streamInfo.setTotalLength(remoteFileInfo.getContentLength());
+                if(streamInfo.getTotalLength() <= 0) {
+                    streamInfo.setTotalLength(remoteFileInfo.getContentLength());
+                }
                 streamInfo.setFilePathOrName(remoteFileInfo.getDisplayName());
                 streamInfo.setStatusCode(remoteFileInfo.getStatusCode());
+                Log.i("读取流进度:", JSON.toJSONString(streamInfo));
                 return streamInfo;
             } catch (IOException e) {
                 throw new RuntimeException(e);
@@ -294,5 +303,14 @@ public class WebdavClientContext {
 
     public void setFileCache(FileCache fileCache) {
         this.fileCache = fileCache;
+    }
+
+    public String getPlayUrl(String relativePath) {
+        String url = this.rootPath + relativePath;
+        url = toStanderUrl(url);
+        String[] split = url.split("://");
+        url = String.format("%s://%s:%s@%s", split[0], globleWebdavConfig.getUserName(), globleWebdavConfig.getPassword(), split[1]);
+        String encodeUrl = URLEncodeUtil.encode(url, StandardCharsets.UTF_8);
+        return encodeUrl;
     }
 }

@@ -47,12 +47,13 @@ public class MainActivity extends Activity {
                 intent.setAction("android.intent.action.VIEW");
                 Uri contentUrl = Uri.parse(url);
                 String type = "video/*";
-                if(Arrays.asList("mp4,mkv,av1,av1,mov,ts,flv").stream().anyMatch(it -> url.endsWith(it))){
+                if(Arrays.asList("mp4","mkv","av1","av1","mov","ts","flv").stream().anyMatch(it -> url.endsWith(it))){
                     type = "video/*";
-                }else if(Arrays.asList("mp3,aac,ogg,wma").stream().anyMatch(it -> url.endsWith(it))){
+                }else if(Arrays.asList("mp3","aac","ogg","wma").stream().anyMatch(it -> url.endsWith(it))){
                     type = "audio/*";
                 }
                 intent.setDataAndType(contentUrl,type);
+                //intent.setData(contentUrl/*,type*/);
                 // 启动Activity，这将导致系统选择一个应用来打开URL，通常是浏览器
                 startActivity(intent);
                 return true; // 返回true表示已经处理了该请求，不再让WebView加载URL
@@ -115,7 +116,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         DLNAUtil.stopSearch(this);
-        System.exit(0);
+        //System.exit(0);
     }
 
 }

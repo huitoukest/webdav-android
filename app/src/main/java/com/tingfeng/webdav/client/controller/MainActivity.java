@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -17,10 +18,14 @@ import com.tingfeng.webdav.R;
 import com.tingfeng.webdav.client.bean.WebdavConfig;
 import com.tingfeng.webdav.client.uil.ConfigUtil;
 import com.tingfeng.webdav.client.uil.DLNAUtil;
+import com.tingfeng.webdav.client.uil.PermissionUtil;
+
+import org.fourthline.cling.android.FixedAndroidLogHandler;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class MainActivity extends Activity {
 
@@ -62,13 +67,13 @@ public class MainActivity extends Activity {
         //API 17以前addJavascriptInterface的直接添加; api17之后需要添加注解，否则addJavascriptInterface方法会失效。
         myWebView.addJavascriptInterface(this, "loginApi");
         myWebView.loadUrl("file:android_asset/page/index.html");
-        //防止阻塞UI的设置
-        /*StrictMode.ThreadPolicy old = StrictMode.getThreadPolicy();
-        StrictMode.setThreadPolicy(new StrictMode.ThreadPolicy.Builder(old)
-                .permitDiskWrites()
-                .build());
-        //doSomethingWriteToDisk();
-        StrictMode.setThreadPolicy(old);*/
+
+        if (!PermissionUtil.hasPermissions(getApplicationContext())) {
+            PermissionUtil.requestPermissions(this);
+        }
+        org.seamless.util.logging.LoggingUtil.resetRootHandler(
+                new FixedAndroidLogHandler()
+        );
 
     }
 
@@ -119,4 +124,32 @@ public class MainActivity extends Activity {
         //System.exit(0);
     }
 
+    AtomicLong lastBackTime = new AtomicLong(System.currentTimeMillis());
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        //如果是根目录,1s内点击双击返回则表示直接退出
+        //否则为返回上一页
+        if ((keyCode == KeyEvent.KEYCODE_BACK) && myWebView.canGoBack()) {
+            if (myWebView.getUrl().endsWith("content.html")) {
+                ContentController instance = ContentController.getInstance(this, myWebView);
+                if (instance.isInPlayDialog()) {
+                    return true;
+                }
+                if(instance.isRootPath()){
+                    if(System.currentTimeMillis() - lastBackTime.get() > 800){
+                        Toast.makeText(getApplicationContext(), "双击退出",Toast.LENGTH_SHORT).show();
+                        lastBackTime.set(System.currentTimeMillis());
+                        return true;
+                    }else {
+                        return super.onKeyDown(keyCode, event);
+                    }
+                }else {
+                    instance.listParent();
+                    return true;
+                }
+            }
+        }
+        //myWebView.goBack(); // 后退
+        return super.onKeyDown(keyCode, event);
+    }
 }

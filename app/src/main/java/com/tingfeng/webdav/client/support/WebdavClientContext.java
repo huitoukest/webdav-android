@@ -7,7 +7,6 @@ import com.alibaba.fastjson.JSON;
 import com.thegrizzlylabs.sardineandroid.DavResource;
 import com.thegrizzlylabs.sardineandroid.Sardine;
 import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine;
-import com.thegrizzlylabs.sardineandroid.util.SardineUtil;
 import com.tingfeng.webdav.client.bean.HttpServerInfo;
 import com.tingfeng.webdav.client.bean.RemoteFileInfo;
 import com.tingfeng.webdav.client.bean.StreamInfo;
@@ -33,10 +32,6 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.server.SimpleServer;
-import okhttp3.Credentials;
-import okhttp3.HttpUrl;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 
@@ -175,6 +170,18 @@ public class WebdavClientContext {
             return currentPath;
         }
         return parentPath;
+    }
+
+    public boolean isRootPath(){
+        String[] pathArray = getCurrentPath().split("/");
+        if(pathArray.length > 1){
+            pathArray[pathArray.length - 1] = null;
+        }
+        String parentPath = Arrays.asList(pathArray).stream().filter(Objects::nonNull).collect(Collectors.joining("/"));
+        if(StrUtil.isEmpty(parentPath)){
+            return true;
+        }
+        return false;
     }
 
     public StreamInfo read(String url, Long start, Long end) throws IOException {

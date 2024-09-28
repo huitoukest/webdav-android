@@ -7,10 +7,9 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.IBinder;
 
-import cn.hutool.core.thread.ThreadUtil;
+import com.tingfeng.webdav.client.support.MyAndroidUpnpServiceImpl;
 
 import org.fourthline.cling.android.AndroidUpnpService;
-import org.fourthline.cling.android.AndroidUpnpServiceImpl;
 import org.fourthline.cling.model.action.ActionInvocation;
 import org.fourthline.cling.model.message.UpnpResponse;
 import org.fourthline.cling.model.meta.Device;
@@ -35,9 +34,6 @@ public class DLNAUtil {
     private static AndroidUpnpService upnpService;
     private static RegistryListener deviceRegistryListener;
     private static ServiceConnection serviceConnection;
-    static {
-        new Thread(() -> initConnection()).start();
-    }
 
     private static void initConnection(){
         if(serviceConnection != null){
@@ -67,6 +63,7 @@ public class DLNAUtil {
             }
         };
         serviceConnection = new ServiceConnection() {
+            @Override
             public void onServiceConnected(ComponentName className, IBinder service) {
                 upnpService = (AndroidUpnpService) service;
                 // 添加监听
@@ -78,7 +75,7 @@ public class DLNAUtil {
                 // 搜索所有的设备
                 upnpService.getControlPoint().search();
             }
-
+            @Override
             public void onServiceDisconnected(ComponentName className) {
                 upnpService = null;
             }
@@ -88,7 +85,7 @@ public class DLNAUtil {
     public static void startSearch(Activity activity){
         initConnection();
         // This will start the UPnP service if it wasn't already started
-        activity.getApplicationContext().bindService(new Intent(activity, AndroidUpnpServiceImpl.class),
+        activity.getApplicationContext().bindService(new Intent(activity, MyAndroidUpnpServiceImpl.class),
                 serviceConnection, Context.BIND_AUTO_CREATE);
     }
 

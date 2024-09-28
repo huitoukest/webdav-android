@@ -5,20 +5,17 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
 import com.alibaba.fastjson.JSON;
-import com.tingfeng.webdav.client.bean.HttpServerInfo;
 import com.tingfeng.webdav.client.bean.RemoteFileInfo;
 import com.tingfeng.webdav.client.bean.WebdavConfig;
 import com.tingfeng.webdav.client.support.WebdavClientContext;
 import com.tingfeng.webdav.client.uil.AppUtil;
 import com.tingfeng.webdav.client.uil.DLNAUtil;
-import com.tingfeng.webdav.client.uil.IpUtil;
 import com.tingfeng.webdav.client.uil.JsUtil;
 
 import org.fourthline.cling.model.meta.Device;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -86,9 +83,10 @@ public class ContentController {
     }
 
 
-
+    private AtomicBoolean dialogMod = new AtomicBoolean(false);
     @JavascriptInterface
     public void showPlay(String relativePath){
+        dialogMod.set(true);
         this.activity.runOnUiThread((Runnable) () -> {
             AppUtil.execute(() -> {
                 String url = "error";
@@ -164,6 +162,7 @@ public class ContentController {
                         simpleServer.getRawServer().stop(2);
                     }
                 }finally {
+                    dialogMod.set(false);
                     this.activity.runOnUiThread(() -> webView.evaluateJavascript("javascript:closePopup()", value -> {}));
                     JsUtil.endLoading(activity, webView);
                 }
@@ -216,5 +215,18 @@ public class ContentController {
         });
     }
 
+    public boolean isRootPath(){
+        return this.webdavClientContext.isRootPath();
+    }
 
+    public boolean isInPlayDialog(){
+        return dialogMod.get();
+    }
+
+    public void listParent() {
+        String currentPath = this.webdavClientContext.getCurrentPath();
+        String parentPath = this.webdavClientContext.getParentPath(currentPath);
+        JsUtil.startLoading(activity, this.webView);
+        setCurrentPath(parentPath,true);
+    }
 }

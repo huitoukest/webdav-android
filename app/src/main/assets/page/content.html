@@ -153,6 +153,10 @@
 		}
 		
 		function loadOrPlay(relativePath,isDir){
+			//只有文件夹需要加载,文件走单独的操作按钮
+			if(!isDir){
+				return;
+			}
 			$("#loadingDiv").show();
 			setTimeout(showLoading, 100);
 			$("#contentDiv").hide();
@@ -198,12 +202,12 @@
 			var statusCode = line.statusCode;
 			
 			var str = '<ul class="ui-row" >';
-					str += '<li class="ui-col" style="width:100%;" onclick="loadOrPlay(\'' + relativePath + '\','+ isDir +')">['+ index + ']&emsp;' + name +'</li>';
-					str += '<li class="ui-col" style="width:50%;">类型: '+ (isDir ? '目录':'文件') +'</li>';
-					str += '<li class="ui-col" style="width:50%;" onclick="operate(\'' + relativePath + '\','+ isDir +')">操作：'+ (isDir ? '🔄':'▶') +'</li>';
+					str += '<li class="ui-col" style="width:100%;word-break: break-all;" onclick="loadOrPlay(\'' + relativePath + '\','+ isDir +')" >['+ index + ']&emsp;' + name +'</li>';
+					str += '<li class="ui-col" style="width:70%;" onclick="loadOrPlay(\'' + relativePath + '\','+ isDir +')" >类型: '+ (isDir ? '目录':'文件') +'</li>';
+					str += '<li class="ui-col" style="width:30%;" onclick="operate(\'' + relativePath + '\','+ isDir +')" >操作：'+ (isDir ? '🔄':'▶') +'</li>';
 				str += '</ul>';
-				str += '<ul class="ui-row">';
-					str += '<li class="ui-col" style="width:100%;">大小: '+ getFileSizeDescribe(contentLength) 
+				str += '<ul class="ui-row"> ';
+					str += '<li class="ui-col" style="width:100%; font-size:smaller;" >大小: '+ getFileSizeDescribe(contentLength)
 					str += ',状态码: ' + statusCode +'</br>创建时间: '+ created +'</li>';
 				str += '</ul>'; 
 				str += '<div style="width: 100%;height: 2px;margin: 5px 5px 5px 0px;background: #EEEEEE;"></div>';

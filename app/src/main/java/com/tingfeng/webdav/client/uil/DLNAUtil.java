@@ -89,12 +89,14 @@ public class DLNAUtil {
                 serviceConnection, Context.BIND_AUTO_CREATE);
     }
 
-    public static void stopSearch(Activity activity){
+    public static void stopSearch(Activity activity,boolean unbindUPNPService){
         if (upnpService != null) {
             upnpService.getRegistry().removeListener(deviceRegistryListener);
         }
         // This will stop the UPnP service if nobody else is bound to it
-        activity.getApplicationContext().unbindService(serviceConnection);
+        if(unbindUPNPService) {
+            activity.getApplicationContext().unbindService(serviceConnection);
+        }
     }
 
     /**

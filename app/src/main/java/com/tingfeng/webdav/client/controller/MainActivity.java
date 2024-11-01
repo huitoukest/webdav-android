@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        DLNAUtil.stopSearch(this);
+        DLNAUtil.stopSearch(this, true);
         //System.exit(0);
     }
 

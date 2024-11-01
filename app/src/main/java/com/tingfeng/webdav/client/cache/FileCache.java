@@ -14,7 +14,6 @@ import java.util.stream.Collectors;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.thread.ThreadUtil;
-import cn.hutool.crypto.SecureUtil;
 
 /**
  * 一个简单的文件持久化缓存工具； 过期清理每10s检查一次
@@ -26,8 +25,9 @@ import cn.hutool.crypto.SecureUtil;
  */
 public class FileCache {
     private static final Charset UTF8 = Charset.forName("UTF-8");
+    private static final Integer HASH_KEY_MAX_VALUE = 1000;
     private String dataPath;
-    private static Map<Object,Object> map = new HashMap();
+    private Map<Object,Object> map = new HashMap();
     /**
      * 不同缓存路径到过期时间的Map
      */
@@ -223,27 +223,33 @@ public class FileCache {
      * @param <K>
      */
     private static  <K> String getHashKey(K k){
-        String string = getMd5(k);
-        return string.substring(0, 2);
+        return getEncodeHashKey(k);
     }
 
-    private static <K> String getMd5(K k) {
+    private static <K> String getEncodeHashKey(K k) {
         if(k == null){
             throw new RuntimeException("k不能为空");
         }
         String jsonString = toJSONStr(k);
-        String string = SecureUtil.md5(jsonString);
+        String string = encodeToHashKey(jsonString, HASH_KEY_MAX_VALUE).toString();
         return string;
     }
 
-    private String getCacheExpireFilePath(){
-        String md5 = getCacheExpireFilePath(this.dataPath);
-        return md5;
+    private static Integer encodeToHashKey(String str,int maxValue){
+        int sum = str.length();
+        byte[] bytes = str.getBytes();
+        for (int i = 0; i < bytes.length; i++) {
+            sum += bytes[i];
+            if(sum > maxValue){
+                sum = sum % maxValue;
+            }
+        }
+        return sum;
     }
 
     private static String getCacheExpireFilePath(String path){
-        String md5 = path + "/" + getMd5(path);
-        return md5;
+        String expireFilePath = path + "/" + getHashKey(path) + "_expire";
+        return expireFilePath;
     }
 
     private static String toJSONStr(Object o){

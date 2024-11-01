@@ -134,7 +134,7 @@ public class ContentController {
                     Device device = DLNAUtil.findDeviceByName(currentDevices, deviceName);
                     DLNAUtil.push(device,url,isOk -> {
                         closed.set(true);
-                        DLNAUtil.stopSearch(activity);
+                        DLNAUtil.stopSearch(activity, false);
                         JsUtil.endLoading(activity, webView);
                     });
                 }catch (Exception e){

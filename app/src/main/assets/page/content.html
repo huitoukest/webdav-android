@@ -113,7 +113,7 @@
 		function openPopup(url,resName,localUrl){
 			console.info("传入的url: " + url);
 			$('#playDialogDiv').show();
-    		$('#contentDiv').hide();
+    		$("#contentDiv").css('visibility','hidden');
     		$("#playUrl").attr("href",url);
     		$("#playUrl").text(resName);
     		if(localUrl != null && localUrl != ''){
@@ -129,7 +129,7 @@
 		
 		function closePopup(){
 			$('#playDialogDiv').hide();
-    		$('#contentDiv').show();
+    		$("#contentDiv").css('visibility','visible');
     		endLoading();
 		}
 		
@@ -159,14 +159,14 @@
 			}
 			$("#loadingDiv").show();
 			setTimeout(showLoading, 100);
-			$("#contentDiv").hide();
+			$("#contentDiv").css('visibility','hidden');
 			contentApi.setCurrentPath(relativePath,isDir);
 		}
 
 		function operate(relativePath,isDir){
 				$("#loadingDiv").show();
 				setTimeout(showLoading, 100);
-				$("#contentDiv").hide();
+				$("#contentDiv").css('visibility','hidden');
 			if(isDir){
 				//清理缓存
 				contentApi.refresh(relativePath);
@@ -178,11 +178,12 @@
 		function startLoading(){
 			$("#loadingDiv").show();
 			setTimeout(showLoading, 100);
-			$("#contentDiv").hide();
+			$("#contentDiv").css('visibility','hidden');
 		}
 		function endLoading(){
 			$("#loadingDiv").hide();
-			$("#contentDiv").show();
+			$("#loadingDiv").css('visibility','hidden');
+			$("#contentDiv").css('visibility','visible');
 		}
 		
 		function renderLine(line,index){

@@ -18,10 +18,14 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.thread.ThreadUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.server.SimpleServer;
 
 public class ContentController {
@@ -54,7 +58,7 @@ public class ContentController {
     @JavascriptInterface
     public void list() throws IOException {
         this.activity.runOnUiThread((Runnable) () -> {
-            AppUtil.execute(() -> {
+            AppUtil.executeInEventPool(() -> {
                 updateListView();
             });
         });
@@ -88,7 +92,7 @@ public class ContentController {
     public void showPlay(String relativePath){
         dialogMod.set(true);
         this.activity.runOnUiThread((Runnable) () -> {
-            AppUtil.execute(() -> {
+            AppUtil.executeInEventPool(() -> {
                 String url = "error";
                 List<String> deviceNames = Collections.emptyList();
                 try {
@@ -126,7 +130,7 @@ public class ContentController {
     @JavascriptInterface
     public void pushToDevice(String deviceName,String url){
         this.activity.runOnUiThread(() -> {
-            AppUtil.execute(() -> {
+            AppUtil.executeInEventPool(() -> {
                 AtomicBoolean closed = new AtomicBoolean(false);
                 JsUtil.startLoading(activity, webView);
                 try{
@@ -156,7 +160,7 @@ public class ContentController {
     public void closePlay(){
         this.activity.runOnUiThread((Runnable) () -> {
             JsUtil.startLoading(activity, webView);
-            AppUtil.execute(() -> {
+            AppUtil.executeInEventPool(() -> {
                 try{
                     if(simpleServer != null) {
                         simpleServer.getRawServer().stop(2);
@@ -213,6 +217,54 @@ public class ContentController {
                 webView.evaluateJavascript("javascript:endLoading()",value -> {});
             }
         });
+    }
+
+    private static long lastSearchInputChangeMills = System.currentTimeMillis();
+    /**
+     * 搜索内容
+     * @param searchKey
+     */
+    @JavascriptInterface
+    public void onSearchInputChange(String searchKey){
+        long currentTime = System.currentTimeMillis();
+        if(currentTime - lastSearchInputChangeMills > 1500){
+            lastSearchInputChangeMills = currentTime;
+            //立即执行
+            List<RemoteFileInfo> list = null;
+            try {
+                JsUtil.startLoading(activity, webView);
+                list = this.webdavClientContext.list();
+            } catch (IOException e) {
+                e.printStackTrace();
+                JsUtil.endLoading(activity, webView);
+            }
+            if(null != list) {
+                list = list.stream()
+                        .filter(it -> it.getName().toUpperCase(Locale.ROOT).contains(Optional.ofNullable(searchKey)
+                                .map(str -> str.toUpperCase(Locale.ROOT))
+                                .orElse(""))
+                        ).collect(Collectors.toList());
+                List<RemoteFileInfo> finalList = list;
+                this.activity.runOnUiThread((Runnable) () -> {
+                    lastSearchInputChangeMills = 0;
+                    // 只需要将第一种方法的loadUrl()换成下面该方法即可
+                    webView.evaluateJavascript("javascript:renderContentData('" + JSON.toJSONString(finalList) + "')",
+                            value -> {
+                                //此处为 js 返回的结果
+                                //ToastUtils.toast(WebViewActivity.this, value);
+                                //这里返回 Android调用了JS的callJSReturnParams方法
+                            });
+                });
+            }
+        }else {
+            lastSearchInputChangeMills = currentTime;
+            //延迟等待
+            AppUtil.executeInTaskPool(() -> {
+                ThreadUtil.sleep(1500);
+                onSearchInputChange(Optional.ofNullable(searchKey)
+                        .orElse(""));
+            });
+        }
     }
 
     public boolean isRootPath(){

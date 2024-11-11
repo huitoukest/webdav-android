@@ -14,13 +14,27 @@
 	    <!-- 引入 FrozenUI -->
         <link rel="stylesheet" href="frozen.2.0.0.css"/>
 		<style>
-	   </style>
+			#searchInput{
+				border: snow;
+				border-block-width: 2px;
+				background: #e0e2e5;
+				padding-left: 0px;
+				margin-left: 2%;
+				padding: 1px 1px 1px 1px;
+			}
+	    </style>
     </head>
     <body style="width:100%;height:100%">
 		<div id="loadingDiv" class="ui-progress" style="display:none;width:100%;height:100%;position: absolute;z-index: 100;}">
 			<span id ="loadingSpan" style="width:30%;height:6%;margin-top:45%;margin-left:0%" ></span>
 		</div>
 		<div id="logDiv"></div>
+		<!-- 搜索框,返回时返回清理搜索结果 -->
+		<div id="searchDiv" class="ui-form-item ui-border-b"  action="">
+				<label for="searchInput">搜索：</label>
+				<input type="text" id="searchInput" onchange="onSearchInputChange(this.value);" onclick="javascript:void(0);"/>
+				<a href="#" class="ui-icon-close" style="position:relative;" onclick="javascript: $('#searchInput').val(''); initData(); "></a>
+		</div>
 		<div id="playDialogDiv" class="ui-form ui-border-t" style="width:100%;display:none;z-index: 2;">
 			<div class="ui-dialog show" style="width:100%;height:100%%">
 				<div class="ui-dialog-cnt" style="width:90%;height:80%">
@@ -182,10 +196,9 @@
 		}
 		function endLoading(){
 			$("#loadingDiv").hide();
-			$("#loadingDiv").css('visibility','hidden');
 			$("#contentDiv").css('visibility','visible');
 		}
-		
+
 		function renderLine(line,index){
 			var created = line.created;
 			var isDir = line.dir;
@@ -256,6 +269,9 @@
 			setTimeout(showLoading, 100);
 			$("#contentDiv").hide();
 		});*/
-
+		//搜索框内容改变时
+		function onSearchInputChange(value){
+			contentApi.onSearchInputChange(value);
+		}
     </script>
 </html>

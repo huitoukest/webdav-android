@@ -18,7 +18,6 @@
 				border: snow;
 				border-block-width: 2px;
 				background: #e0e2e5;
-				padding-left: 0px;
 				margin-left: 2%;
 				padding: 1px 1px 1px 1px;
 			}
@@ -30,10 +29,10 @@
 		</div>
 		<div id="logDiv"></div>
 		<!-- 搜索框,返回时返回清理搜索结果 -->
-		<div id="searchDiv" class="ui-form-item ui-border-b"  action="">
+		<div id="searchDiv" class="ui-form-item ui-border-b"  action="" width="96%">
 				<label for="searchInput">搜索：</label>
 				<input type="text" id="searchInput" onchange="onSearchInputChange(this.value);" onclick="javascript:void(0);"/>
-				<a href="#" class="ui-icon-close" style="position:relative;" onclick="javascript: $('#searchInput').val(''); initData(); "></a>
+				<a href="javascript:void(0);" class="ui-icon-close" style="position:relative;" onclick="clearSearch(true);"></a>
 		</div>
 		<div id="playDialogDiv" class="ui-form ui-border-t" style="width:100%;display:none;z-index: 2;">
 			<div class="ui-dialog show" style="width:100%;height:100%%">
@@ -61,8 +60,8 @@
 		<div id="contentDiv" class="ui-form ui-border-t" style="width:100%;">
 			<div class="ui-form ui-border-t" style="width:100%;">
 				<ul class="ui-row" style="background: #DDDDDD; text-align: center;font-weight: 600;">
-					<li class="ui-col" style="width:10%;">序号</li>
-					<li class="ui-col" style="width:90%;">名称</li>
+					<li class="ui-col" style="width:14%;text-align: left;padding: 1px;">序号</li>
+					<li class="ui-col" style="width:85%;">名称</li>
 				</ul>
 			</div>
 			<div id="contentListDiv" class="ui-form ui-border-t" style="width:100%;">
@@ -245,7 +244,7 @@
 			var url = $("#playUrl").attr('href');
 			contentApi.pushToDevice(deviceName,url);
 		}
-		
+
 		function renderDLNADevices(list){
 			var str = '';
 			var arr = eval('(' + list + ')');
@@ -254,8 +253,17 @@
 			}
 			$('#deviceListUl').html(str);
 		}
-		
-		
+
+		function clearSearch(refresh){
+			if(refresh){
+				startLoading();
+			}
+			$('#searchInput').val('');
+			if(refresh){
+				contentApi.list();
+			}
+		}
+
 		function initData(){
 			startLoading();
 			contentApi.list();

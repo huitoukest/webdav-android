@@ -58,6 +58,7 @@ public class ContentController {
     @JavascriptInterface
     public void list() throws IOException {
         this.activity.runOnUiThread((Runnable) () -> {
+            JsUtil.clearSearch(activity, this.webView, false);
             AppUtil.executeInEventPool(() -> {
                 updateListView();
             });
@@ -276,6 +277,7 @@ public class ContentController {
     }
 
     public void listParent() {
+        JsUtil.clearSearch(activity, this.webView, false);
         String currentPath = this.webdavClientContext.getCurrentPath();
         String parentPath = this.webdavClientContext.getParentPath(currentPath);
         JsUtil.startLoading(activity, this.webView);

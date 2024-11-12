@@ -50,4 +50,10 @@ public class JsUtil {
             webView.evaluateJavascript("javascript:startLoading()",value -> {});
         });
     }
+
+    public static void clearSearch(Activity activity, WebView webView,boolean refresh){
+        activity.runOnUiThread(() -> {
+            webView.evaluateJavascript(String.format("javascript:clearSearch(%s)", refresh),value -> {});
+        });
+    }
 }

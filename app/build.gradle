@@ -10,8 +10,8 @@ android {
         applicationId "com.tingfeng.webdav"
         minSdk 24
         targetSdk 28
-        versionCode 102
-        versionName "1.02"
+        versionCode 103
+        versionName "1.03"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 

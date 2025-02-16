@@ -86,6 +86,16 @@
 		</div>
     </body>
     <script>
+    	function toJSON(obj){
+			if(typeof obj == 'string'){
+				return eval('(' + obj + ')');
+			}
+			if(typeof obj == 'object'){
+				return obj;
+			}
+			return null;
+		}
+
 		// 获取页面内容的宽度和高度
 		const pageWidth = document.documentElement.scrollWidth;
 		const pageHeight = document.documentElement.scrollHeight;
@@ -230,7 +240,7 @@
 		function renderContentData(list){
 			//$("#logDiv").html(list);
 			var content = list;
-			var contentList = eval('(' + content + ')');
+			var contentList = toJSON(content);
 			var str = '';
 			for(var i = 0; i < 10000 && i < contentList.length ;i++){
 				//$("#logDiv").html($.toJSON(contentList[i]));
@@ -247,7 +257,7 @@
 
 		function renderDLNADevices(list){
 			var str = '';
-			var arr = eval('(' + list + ')');
+			var arr = toJSON(list);
 			for(var i = 0; i < 10000 && i < arr.length ;i++){
 				str +='<li class="ui-col ui-col-50" style="font-size: small;color: #2121e0;margin-top: 1%;" onclick="pushToDeviceByName(\''+ arr[i] +'\')">'+ arr[i] +'</li>';
 			}

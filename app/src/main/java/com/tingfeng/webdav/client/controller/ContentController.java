@@ -25,7 +25,6 @@ import java.util.stream.Collectors;
 
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.thread.ThreadUtil;
-import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.server.SimpleServer;
 
 public class ContentController {
@@ -77,7 +76,7 @@ public class ContentController {
             List<RemoteFileInfo> finalList = list;
             this.activity.runOnUiThread((Runnable) () -> {
                 // 只需要将第一种方法的loadUrl()换成下面该方法即可
-                webView.evaluateJavascript("javascript:renderContentData('" + JSON.toJSONString(finalList) + "')",
+                webView.evaluateJavascript("javascript:renderContentData(" + JSON.toJSONString(finalList) + ")",
                         value -> {
                             //此处为 js 返回的结果
                             //ToastUtils.toast(WebViewActivity.this, value);
@@ -249,7 +248,7 @@ public class ContentController {
                 this.activity.runOnUiThread((Runnable) () -> {
                     lastSearchInputChangeMills = 0;
                     // 只需要将第一种方法的loadUrl()换成下面该方法即可
-                    webView.evaluateJavascript("javascript:renderContentData('" + JSON.toJSONString(finalList) + "')",
+                    webView.evaluateJavascript("javascript:renderContentData(" + JSON.toJSONString(finalList) + ")",
                             value -> {
                                 //此处为 js 返回的结果
                                 //ToastUtils.toast(WebViewActivity.this, value);

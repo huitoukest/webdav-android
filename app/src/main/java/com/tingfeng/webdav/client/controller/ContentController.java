@@ -5,12 +5,15 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
 import com.alibaba.fastjson.JSON;
+import com.tingfeng.webdav.client.bean.HttpServerInfo;
 import com.tingfeng.webdav.client.bean.RemoteFileInfo;
 import com.tingfeng.webdav.client.bean.WebdavConfig;
 import com.tingfeng.webdav.client.support.WebdavClientContext;
 import com.tingfeng.webdav.client.uil.AppUtil;
 import com.tingfeng.webdav.client.uil.DLNAUtil;
+import com.tingfeng.webdav.client.uil.IpUtil;
 import com.tingfeng.webdav.client.uil.JsUtil;
+import com.tingfeng.webdav.client.uil.PlayerLauncher;
 
 import org.fourthline.cling.model.meta.Device;
 
@@ -88,47 +91,72 @@ public class ContentController {
 
 
     private AtomicBoolean dialogMod = new AtomicBoolean(false);
+
+    private static String escapeJsString(String s) {
+        return s.replace("\\", "\\\\")
+                .replace("'", "\\'")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r");
+    }
+
     @JavascriptInterface
     public void showPlay(String relativePath){
         dialogMod.set(true);
-        this.activity.runOnUiThread((Runnable) () -> {
-            AppUtil.executeInEventPool(() -> {
-                String url = "error";
-                List<String> deviceNames = Collections.emptyList();
-                try {
-                    //HttpServerInfo<SimpleServer> simpleServerHttpServerInfo = this.webdavClientContext.startServer(IpUtil.getWifiIp(activity),relativePath);
-                    url = this.webdavClientContext.getPlayUrl(relativePath);
-                    /*url = simpleServerHttpServerInfo.getUrl();
-                    if(simpleServer != null) {
-                        simpleServer.getRawServer().stop(2);
-                    }*/
-                    List<Device> currentDevices = DLNAUtil.getCurrentDevices(activity);
-                    DLNAUtil.setDevicesConsumer(list -> {
-                        activity.runOnUiThread(() -> {
-                                List<String> finalDeviceNames = DLNAUtil.getDeviceNames(list);
-                                webView.evaluateJavascript("javascript:renderDLNADevices(\'" + JSON.toJSONString(finalDeviceNames) + "\')", value -> {
-                            });
-                        });
-                    });
-                    //simpleServer = simpleServerHttpServerInfo.getServer();
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    url = e.getMessage();
-                }finally {
-                    String finalUrl = url;
-                    List<String> finalDeviceNames = DLNAUtil.getDeviceNames(DLNAUtil.getCurrentDevices(activity));
-                    String fileName = FileUtil.getName(relativePath);
-                    activity.runOnUiThread(() -> {
-                        webView.evaluateJavascript("javascript:renderDLNADevices(\'" + JSON.toJSONString(finalDeviceNames) + "\')", value -> {});
-                        webView.evaluateJavascript("javascript:openPopup(\'" + finalUrl + "\',\'"+ fileName +"\',null)", value -> {});
-                    });
+        String fileName = FileUtil.getName(relativePath);
+
+        // 先清理旧弹框
+        activity.runOnUiThread(() ->
+            webView.evaluateJavascript("javascript:closePopup()", value -> {})
+        );
+
+        // Phase 1: 立即弹出 loading 弹框
+        activity.runOnUiThread(() -> {
+            String safeFileName = "'" + escapeJsString(fileName) + "'";
+            webView.evaluateJavascript("javascript:openPopupLoading(" + safeFileName + ")", value -> {});
+        });
+
+        // Phase 2: 后台获取 URL + 启动服务器
+        AppUtil.executeInEventPool(() -> {
+            String remoteUrl = "error";
+            String localUrl = null;
+            try {
+                remoteUrl = this.webdavClientContext.getPlayUrl(relativePath);
+                DLNAUtil.getCurrentDevices(activity);
+                HttpServerInfo<SimpleServer> serverInfo = this.webdavClientContext.startServer(
+                        IpUtil.getWifiIp(activity), relativePath);
+                if (serverInfo != null) {
+                    localUrl = serverInfo.getUrl();
                 }
-            });
+            } catch (Exception e) {
+                e.printStackTrace();
+                remoteUrl = e.getMessage();
+            }finally {
+                String finalRemoteUrl = remoteUrl;
+                String finalLocalUrl = localUrl;
+                List<String> finalDeviceNames = DLNAUtil.getDeviceNames(DLNAUtil.getCurrentDevices(activity));
+                activity.runOnUiThread(() -> {
+                    String safeRemoteUrl = JSON.toJSONString(finalRemoteUrl);
+                    String safeDevices = JSON.toJSONString(finalDeviceNames);
+                    String safeFileName = "'" + escapeJsString(fileName) + "'";
+                    String safeLocalUrlStr = (finalLocalUrl != null && !finalLocalUrl.isEmpty())
+                            ? "'" + escapeJsString(finalLocalUrl) + "'" : "null";
+                    webView.evaluateJavascript("javascript:renderDLNADevices(" + safeDevices + ")", value -> {});
+                    webView.evaluateJavascript("javascript:openPopup(" + safeRemoteUrl + "," + safeFileName + "," + safeLocalUrlStr + ")", value -> {});
+                });
+            }
         });
     }
 
     @JavascriptInterface
-    public void pushToDevice(String deviceName,String url){
+    public void playLocal(String url, String fileName) {
+        this.activity.runOnUiThread(() -> {
+            dialogMod.set(false);
+            PlayerLauncher.playLocal(activity, url, fileName);
+        });
+    }
+
+    @JavascriptInterface
+    public void pushToDevice(String deviceName, String url, String fileName){
         this.activity.runOnUiThread(() -> {
             AppUtil.executeInEventPool(() -> {
                 AtomicBoolean closed = new AtomicBoolean(false);
@@ -136,13 +164,19 @@ public class ContentController {
                 try{
                     List<Device> currentDevices = DLNAUtil.getCurrentDevices(activity);
                     Device device = DLNAUtil.findDeviceByName(currentDevices, deviceName);
-                    DLNAUtil.push(device,url,isOk -> {
+                    DLNAUtil.push(device, url, fileName, isOk -> {
                         closed.set(true);
                         DLNAUtil.stopSearch(activity, false);
                         JsUtil.endLoading(activity, webView);
+                        activity.runOnUiThread(() ->
+                            webView.evaluateJavascript("javascript:onCastResult(" + isOk + ")", value -> {})
+                        );
                     });
                 }catch (Exception e){
                     e.printStackTrace();
+                    activity.runOnUiThread(() ->
+                        webView.evaluateJavascript("javascript:onCastResult(false)", value -> {})
+                    );
                 }finally {
                     long star = System.currentTimeMillis();
                     while ((System.currentTimeMillis() - star) < 10000 && !closed.get()){
@@ -165,9 +199,8 @@ public class ContentController {
                     if(simpleServer != null) {
                         simpleServer.getRawServer().stop(2);
                     }
-                }finally {
+                } finally {
                     dialogMod.set(false);
-                    this.activity.runOnUiThread(() -> webView.evaluateJavascript("javascript:closePopup()", value -> {}));
                     JsUtil.endLoading(activity, webView);
                 }
             });
@@ -220,51 +253,9 @@ public class ContentController {
     }
 
     private static long lastSearchInputChangeMills = System.currentTimeMillis();
-    /**
-     * 搜索内容
-     * @param searchKey
-     */
+
     @JavascriptInterface
     public void onSearchInputChange(String searchKey){
-        long currentTime = System.currentTimeMillis();
-        if(currentTime - lastSearchInputChangeMills > 1500){
-            lastSearchInputChangeMills = currentTime;
-            //立即执行
-            List<RemoteFileInfo> list = null;
-            try {
-                JsUtil.startLoading(activity, webView);
-                list = this.webdavClientContext.list();
-            } catch (IOException e) {
-                e.printStackTrace();
-                JsUtil.endLoading(activity, webView);
-            }
-            if(null != list) {
-                list = list.stream()
-                        .filter(it -> it.getName().toUpperCase(Locale.ROOT).contains(Optional.ofNullable(searchKey)
-                                .map(str -> str.toUpperCase(Locale.ROOT))
-                                .orElse(""))
-                        ).collect(Collectors.toList());
-                List<RemoteFileInfo> finalList = list;
-                this.activity.runOnUiThread((Runnable) () -> {
-                    lastSearchInputChangeMills = 0;
-                    // 只需要将第一种方法的loadUrl()换成下面该方法即可
-                    webView.evaluateJavascript("javascript:renderContentData(" + JSON.toJSONString(finalList) + ")",
-                            value -> {
-                                //此处为 js 返回的结果
-                                //ToastUtils.toast(WebViewActivity.this, value);
-                                //这里返回 Android调用了JS的callJSReturnParams方法
-                            });
-                });
-            }
-        }else {
-            lastSearchInputChangeMills = currentTime;
-            //延迟等待
-            AppUtil.executeInTaskPool(() -> {
-                ThreadUtil.sleep(1500);
-                onSearchInputChange(Optional.ofNullable(searchKey)
-                        .orElse(""));
-            });
-        }
     }
 
     public boolean isRootPath(){

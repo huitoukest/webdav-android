@@ -42,6 +42,7 @@ public class MimeType {
         mappings.put("gif", "image/gif");
         mappings.put("gtar", "application/x-gtar");
         mappings.put("gz", "application/x-gzip");
+        mappings.put("hevc", "video/hevc");
         mappings.put("hdf", "application/x-hdf");
         mappings.put("hqx", "application/mac-binhex40");
         mappings.put("htc", "text/x-component");

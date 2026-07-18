@@ -23,15 +23,19 @@ public class OKHttpUtil {
 
     public static OkHttpClient getClient(String username,String password){
         if(okHttpClient == null){
-            OkHttpClient.Builder builder = new OkHttpClient.Builder()
-                    .connectionPool(HTTP_POOL)
-                    .connectTimeout(30,TimeUnit.SECONDS)
-                    .readTimeout(1,TimeUnit.DAYS)
-                    .writeTimeout(1,TimeUnit.DAYS)
-                    .retryOnConnectionFailure(true)
-                    ;
-            builder.addInterceptor(new AuthenticationInterceptor(username, password));
-            okHttpClient = builder.build();
+            synchronized (OKHttpUtil.class) {
+                if(okHttpClient == null){
+                    OkHttpClient.Builder builder = new OkHttpClient.Builder()
+                            .connectionPool(HTTP_POOL)
+                            .connectTimeout(30,TimeUnit.SECONDS)
+                            .readTimeout(1,TimeUnit.DAYS)
+                            .writeTimeout(1,TimeUnit.DAYS)
+                            .retryOnConnectionFailure(true)
+                            ;
+                    builder.addInterceptor(new AuthenticationInterceptor(username, password));
+                    okHttpClient = builder.build();
+                }
+            }
         }
         return okHttpClient;
     }

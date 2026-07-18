@@ -5,16 +5,15 @@ import android.util.Log;
 import com.tingfeng.webdav.client.bean.HttpServerInfo;
 import com.tingfeng.webdav.client.bean.StreamInfo;
 import com.tingfeng.webdav.client.bean.StreamReadParam;
+import com.tingfeng.webdav.client.cache.StreamCacheProxy;
 import com.tingfeng.webdav.client.support.AsyncTaskExecutor;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Optional;
-import java.util.concurrent.Executors;
 import java.util.function.Function;
 
 import cn.hutool.core.io.FileUtil;
@@ -31,17 +30,81 @@ import cn.hutool.http.server.SimpleServer;
 public class HttpServer {
 
     static final int BUFFER_SIZE = 10240;
-    private static SimpleServer simpleServer;
-    public static void main(String[] args) throws FileNotFoundException {
+    static final int CACHE_BLOCK_SIZE = 1024 * 1024;
+
+    public static HttpServerInfo<SimpleServer> startCachedServer(String ip, String fileId,
+            Function<StreamReadParam, StreamInfo> inputStreamCallback,
+            StreamCacheProxy cacheProxy, String fileName) {
+        String fileMapName = String.format("/%s.%s", System.currentTimeMillis(), FileUtil.extName(fileName));
+        SimpleServer server = HttpUtil.createServer(8888)
+                .setExecutor(new AsyncTaskExecutor(6))
+                .addAction(fileMapName, (req, response) -> {
+                    try {
+                        OutputStream outputStream = response.getHttpExchange().getResponseBody();
+                        String range = req.getHeaders().getFirst("Range");
+                        if (cacheProxy != null) {
+                            partDownFileWithCache(response, range, cacheProxy, outputStream, fileName);
+                        } else {
+                            partDownFile(req, response, inputStreamCallback, outputStream);
+                        }
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                        response.close();
+                    }
+                });
+        server.start();
+        String url = String.format("http://%s:8888", ip) + fileMapName;
+        HttpServerInfo<SimpleServer> httpServerInfo = new HttpServerInfo<>();
+        httpServerInfo.setServer(server);
+        httpServerInfo.setUrl(url);
+        return httpServerInfo;
+    }
+
+    private static void partDownFileWithCache(HttpServerResponse response, String range,
+            StreamCacheProxy cacheProxy, OutputStream outputStream, String fileName) {
+        Long reqStart = 0L;
+        Long reqEnd = null;
+        if (range != null && range.length() > 0) {
+            String r = range.toLowerCase().replaceAll("\\s*", "");
+            if (r.contains("bytes=") && r.contains("-")) {
+                String a = r.substring(6, r.indexOf("-"));
+                reqStart = Long.parseLong(a);
+                if (r.charAt(r.length() - 1) != '-') {
+                    long endValue = Long.parseLong(r.substring(r.indexOf("-") + 1));
+                    if (endValue >= reqStart) reqEnd = endValue;
+                }
+            }
+        }
+        if (cacheProxy.isCacheDisabled()) {
+            Log.w("HttpServer", "缓存已关闭，直连下载");
+            partDownFile(response, null, range, outputStream);
+            return;
+        }
+        try (InputStream cacheStream = cacheProxy.read(reqStart, reqEnd)) {
+            byte[] data = IoUtil.readBytes(cacheStream);
+            long contentLength = data.length;
+            response.setHeader("Accept-Ranges", "bytes");
+            if (reqEnd != null) {
+                response.setHeader("Content-Range", String.format("bytes %s-%s/%s", reqStart, reqEnd, reqStart + contentLength));
+            }
+            response.setContentLength(contentLength);
+            response.setContentType(MimeType.getTypeByPath(fileName, ContentType.OCTET_STREAM.toString()));
+            response.send(contentLength > 0 ? 206 : 200, contentLength);
+            outputStream.write(data);
+        } catch (Exception e) {
+            if (e.getMessage() != null && e.getMessage().contains("cache disabled")) {
+                Log.w("HttpServer", "缓存降级，直连", e);
+                partDownFile(response, null, range, outputStream);
+            } else {
+                Log.e("HttpServer", "缓存读取失败", e);
+                try { response.send(500, -1); } catch (Exception ignored) {}
+            }
+        }
     }
 
     public static HttpServerInfo<SimpleServer> startServer(String ip,Function<StreamReadParam, StreamInfo> inputStreamCallback, String fileName){
-        //URLEncoder.encode(file.getName(),"")
         String fileMapName = String.format("/%s.%s", System.currentTimeMillis(), FileUtil.extName(fileName));
-        if(simpleServer != null){
-            simpleServer.getRawServer().stop(3);
-        }
-        simpleServer = HttpUtil.createServer(8888)
+        SimpleServer server = HttpUtil.createServer(8888)
                 .setExecutor(new AsyncTaskExecutor(6))
                 .addAction(fileMapName, (req, response) -> {
                     try {
@@ -52,14 +115,10 @@ public class HttpServer {
                         response.close();
                     }
                 });
-        simpleServer.start();
-        String url = String.format(String.format("http://%s:8888", ip) + fileMapName);
-        /*showUrlDialog(url, e -> {
-            simpleServer.getRawServer().stop(1);
-            simpleServer = null;
-        });*/
+        server.start();
+        String url = String.format("http://%s:8888", ip) + fileMapName;
         HttpServerInfo<SimpleServer> httpServerInfo = new HttpServerInfo();
-        httpServerInfo.setServer(simpleServer);
+        httpServerInfo.setServer(server);
         httpServerInfo.setUrl(url);
         return httpServerInfo;
     }

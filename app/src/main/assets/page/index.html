@@ -13,6 +13,12 @@
 	    <script src="zepto-selector.js"></script>
 	    <!-- 引入 FrozenUI -->
         <link rel="stylesheet" href="frozen.2.0.0.css"/>
+    <style>
+      #contentDiv { transition: opacity 0.15s ease; opacity: 1; }
+      #loadingDiv { transition: opacity 0.1s ease; }
+      .ui-form-item label { width: auto; min-width: 45px; }
+      #provider { flex: 1; height: 36px; border: 1px solid #ccc; border-radius: 4px; padding: 4px; text-align: left; }
+    </style>
     </head>
     <body style="width:100%;height:100%">
 		<div id="loadingDiv" class="ui-progress" style="display:none;width:100%;height:100%">
@@ -20,6 +26,16 @@
 		</div>
 		<div id="contentDiv" class="ui-form ui-border-t">
 			<form action="">
+				<div class="ui-form-item ui-border-b" style="display:-webkit-box;">
+					<label style="width:auto;min-width:45px;margin-right:8px;">
+						云盘
+					</label>
+					<select id="provider" style="flex:1;height:36px;border:1px solid #ccc;border-radius:4px;padding:4px;text-align:left;">
+						<option value="CLOUD_123">123云盘</option>
+						<option value="JIANGUO">坚果云</option>
+						<option value="CUSTOM">自定义地址</option>
+					</select>
+				</div>
 				<div class="ui-form-item ui-border-b">
 					<label>
 						账号
@@ -34,9 +50,9 @@
 				</div>
 				<div class="ui-form-item ui-form-item-link ui-border-b">
 					<label>
-						路径
+						地址
 					</label>
-					<input id = "baseUrl" type="text" placeholder="https://webdav-xxxxx.pd1.123pan.cn/webdav">
+					<input id = "baseUrl" type="text" placeholder="https://webdav.123pan.cn/webdav">
 				</div>
 				<div class="ui-btn-wrap">
 					<button id="login" type="button" class="ui-btn-lg ui-btn-primary">
@@ -55,53 +71,80 @@
 		const screenHeight = window.screen.height;
 		var lodingIndex = 0.0;
 		function showLoading(){
-			//模拟0~1之间运行的进度条,使用百分比有时会失效,这里改为px
 			var leftOffset = (++lodingIndex % 38) / 50.0 * pageWidth + "px";
-			if(lodingIndex > 10000){
-				lodingIndex = 0;
-			}
+			if(lodingIndex > 10000) lodingIndex = 0;
 			$("#loadingSpan").css("margin-left", leftOffset);
-			var dis = $("#loadingDiv").css("display");
-			if(dis != "none"){
+			if($("#loadingDiv").css("display") != "none"){
 				setTimeout(showLoading, 100);
 			}
 		}
-		//读取配置
-		var config = null;
-		function readConfig(){
-			//属性 String userName;String password;String baseUrl
-			if(config == null && typeof loginApi != 'undefined'){
-				config = $.parseJSON(loginApi.readConfig());
-			}else{
-				console.info("no loginApi");
-			}
-			return config;
-		}
-		
-		function setConfig() {
-			//console.info("on body load");
-			var c = readConfig();
-			if(c != null){
-				$("#account").val(c.userName);
-				$("#password").val(c.password);
-				$("#baseUrl").val(c.baseUrl);
-			}
-		}
-		setConfig();
-
-		$("#login").on('click', function () {
-			var account = $("#account").val();
-			$("#account").val();
+		function startLoading(){
 			$("#loadingDiv").show();
-			setTimeout(showLoading, 100);
-			$("#contentDiv").hide();
-			
-			var pass = $("#password").val();
-			var baseUrl = $("#baseUrl").val();
-			if(typeof loginApi != 'undefined'){
-				loginApi.saveConfig(account, pass, baseUrl);
+			showLoading();
+			$("#contentDiv").css('opacity', '0');
+		}
+		//读取配置
+		var PROVIDER_URLS = {
+		CLOUD_123: 'https://webdav.123pan.cn/webdav',
+		JIANGUO: 'https://dav.jianguoyun.com/dav/',
+		CUSTOM: ''
+	};
+
+	var config = null;
+	function readConfig(){
+		if(config == null && typeof loginApi != 'undefined'){
+			config = $.parseJSON(loginApi.readConfig());
+		}else{
+			console.info("no loginApi");
+		}
+		return config;
+	}
+	
+	function setConfig() {
+		var c = readConfig();
+		if(c != null){
+			$("#account").val(c.userName || '');
+			$("#password").val(c.password || '');
+			$("#baseUrl").val(c.baseUrl || '');
+			if(c.providerName){
+				$("#provider").val(c.providerName);
+				onProviderChange(c.providerName);
 			}
-			window.location.href="content.html";
-		});
+		}
+	}
+
+	function onProviderChange(providerVal){
+		if(!providerVal){
+			providerVal = $("#provider").val();
+		}
+		var url = PROVIDER_URLS[providerVal];
+		if(url){
+			$("#baseUrl").val(url);
+		}
+		if(providerVal === 'CUSTOM'){
+			$("#baseUrl").prop('readonly', false);
+		}else{
+			$("#baseUrl").prop('readonly', true);
+		}
+	}
+
+	$("#provider").on('change', function(){
+		onProviderChange($(this).val());
+	});
+
+	setConfig();
+
+	$("#login").on('click', function () {
+		var account = $("#account").val();
+		startLoading();
+
+		var pass = $("#password").val();
+		var baseUrl = $("#baseUrl").val();
+		var provider = $("#provider").val();
+		if(typeof loginApi != 'undefined'){
+			loginApi.saveConfig(account, pass, baseUrl, provider);
+		}
+		window.location.href="content.html";
+	});
     </script>
 </html>

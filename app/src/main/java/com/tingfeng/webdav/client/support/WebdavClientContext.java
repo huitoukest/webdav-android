@@ -12,6 +12,7 @@ import com.tingfeng.webdav.client.bean.RemoteFileInfo;
 import com.tingfeng.webdav.client.bean.StreamInfo;
 import com.tingfeng.webdav.client.bean.WebdavConfig;
 import com.tingfeng.webdav.client.cache.FileCache;
+import com.tingfeng.webdav.client.cache.StreamCacheProxy;
 import com.tingfeng.webdav.client.converter.RemoteFileInfoConverter;
 import com.tingfeng.webdav.client.uil.HttpServer;
 import com.tingfeng.webdav.client.uil.OKHttpUtil;
@@ -38,6 +39,7 @@ import okhttp3.OkHttpClient;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.net.URLEncodeUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.crypto.SecureUtil;
 import cn.hutool.http.server.SimpleServer;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
@@ -47,6 +49,7 @@ public class WebdavClientContext {
     private String baseUrl;
     private String rootPath ;
     private String currentPath;
+    private String cacheDir;
     private boolean isFile = false;
     private boolean tvMode = false;
     private static WebdavConfig globleWebdavConfig;
@@ -56,9 +59,12 @@ public class WebdavClientContext {
 
     public WebdavClientContext(WebdavConfig webdavConfig,String dir){
         globleWebdavConfig = webdavConfig;
-        fileCache = new FileCache(dir,globleWebdavConfig.getCacheExpireSeconds() * 1000L);
-        this.indexToResMap = new HashMap<>();
         this.baseUrl = globleWebdavConfig.getBaseUrl();
+        this.cacheDir = dir;
+        String cacheNs = SecureUtil.md5(baseUrl);
+        String cacheDirPath = dir + "/cache_" + cacheNs;
+        fileCache = new FileCache(cacheDirPath, globleWebdavConfig.getCacheExpireSeconds() * 1000L);
+        this.indexToResMap = new HashMap<>();
         this.rootPath = this.getParentPath(this.baseUrl) + "/";
         String[] pathArray = baseUrl.split("/");
         if(pathArray.length > 1){
@@ -235,22 +241,12 @@ public class WebdavClientContext {
         RemoteFileInfo remoteFileInfo = indexToResMap.values()
                 .stream().filter(it -> it.getRelativePath().equals(relativePath))
                 .findFirst().orElse(null);
-        return HttpServer.startServer(ip,streamReadParam -> {
-            try {
-                String url = this.rootPath + remoteFileInfo.getRelativePath();
-                url = toStanderUrl(url);
-                StreamInfo streamInfo = read(url, streamReadParam.getStart(), streamReadParam.getEnd());
-                if(streamInfo.getTotalLength() <= 0) {
-                    streamInfo.setTotalLength(remoteFileInfo.getContentLength());
-                }
-                streamInfo.setFilePathOrName(remoteFileInfo.getDisplayName());
-                streamInfo.setStatusCode(remoteFileInfo.getStatusCode());
-                Log.i("读取流进度:", JSON.toJSONString(streamInfo));
-                return streamInfo;
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
-        },remoteFileInfo.getDisplayName());
+        if (remoteFileInfo == null) return null;
+        String fileId = SecureUtil.md5(relativePath);
+        String streamUrl = toStanderUrl(this.rootPath + remoteFileInfo.getRelativePath());
+        StreamCacheProxy cacheProxy = new StreamCacheProxy(cacheDir, fileId, streamUrl,
+                globleWebdavConfig.getUserName(), globleWebdavConfig.getPassword());
+        return HttpServer.startCachedServer(ip, fileId, null, cacheProxy, remoteFileInfo.getDisplayName());
     }
 
     public static String toStanderUrl(String url){

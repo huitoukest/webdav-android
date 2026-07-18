@@ -3,7 +3,8 @@ package com.tingfeng.webdav.client.bean;
 public class WebdavConfig {
     private String userName;
     private String password;
-    private String baseUrl = "https://webdav-xxxxx.pd1.123pan.cn/webdav";
+    private String baseUrl;
+    private String providerName = "CLOUD_123";
     private Integer cacheExpireSeconds = 180 * 24 * 3600;
 
     public String getUserName() {
@@ -28,6 +29,14 @@ public class WebdavConfig {
 
     public void setBaseUrl(String baseUrl) {
         this.baseUrl = baseUrl;
+    }
+
+    public String getProviderName() {
+        return providerName;
+    }
+
+    public void setProviderName(String providerName) {
+        this.providerName = providerName;
     }
 
     public Integer getCacheExpireSeconds() {

@@ -14,14 +14,198 @@
 	    <!-- 引入 FrozenUI -->
         <link rel="stylesheet" href="frozen.2.0.0.css"/>
 		<style>
-			#searchInput{
-				border: snow;
-				border-block-width: 2px;
-				background: #e0e2e5;
-				margin-left: 2%;
-				padding: 1px 1px 1px 1px;
+			* { box-sizing: border-box; }
+			body { background: #f5f5f5; color: #333; font-size: 14px; margin: 0; padding: 0; }
+			#contentDiv { transition: opacity 0.15s ease; opacity: 1; }
+			#loadingDiv { transition: opacity 0.1s ease; }
+			#searchInput {
+				border: 1px solid #ddd;
+				border-radius: 16px;
+				background: #fff;
+				padding: 6px 14px;
+				font-size: 14px;
+				width: 70%;
+				margin: 8px 0 8px 2%;
+				outline: none;
+				transition: border-color 0.2s;
 			}
-	    </style>
+			#searchInput:focus { border-color: #4A90D9; }
+			.ui-icon-close { display: none; }
+			.has-text .ui-icon-close { display: inline; }
+
+			/* 列表条目卡片 */
+			#contentListDiv .ui-row[data-path] {
+				background: #fff;
+				border-radius: 8px;
+				margin: 6px 8px;
+				padding: 10px 12px;
+				box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+			}
+			#contentListDiv .li-load:first-child {
+				font-weight: 600;
+				color: #1a1a1a;
+				font-size: 15px;
+				word-break: break-word;
+				white-space: normal;
+				padding: 4px 0;
+			}
+			.idx-badge {
+				display: inline-block;
+				width: 20px; height: 20px;
+				line-height: 20px;
+				text-align: center;
+				background: #e8e8e8;
+				color: #666;
+				border-radius: 4px;
+				font-size: 11px;
+				font-weight: 400;
+				margin-right: 6px;
+				vertical-align: middle;
+			}
+			#contentListDiv .li-load:nth-child(2) {
+				font-size: 13px;
+				color: #888;
+				padding: 2px 0;
+			}
+			.type-tag {
+				font-size: 12px;
+				padding: 1px 8px;
+				border-radius: 3px;
+				display: inline-block;
+			}
+			.type-dir { background: #e3f2fd; color: #1565c0; }
+			.type-file { background: #e8f5e9; color: #2e7d32; }
+			.operate-play {
+				color: #fff !important;
+				background: #4A90D9;
+				border-radius: 4px;
+				padding: 2px 10px !important;
+				font-size: 13px;
+				cursor: pointer;
+				display: inline-block;
+				text-align: center;
+			}
+			.operate-play:active { background: #357ABD; }
+			.operate-refresh {
+				color: #fff !important;
+				background: #6BBF59;
+				border-radius: 4px;
+				padding: 2px 10px !important;
+				font-size: 13px;
+				cursor: pointer;
+				display: inline-block;
+				text-align: center;
+			}
+			.operate-refresh:active { background: #4EA34A; }
+
+			/* 元信息行 */
+			#contentListDiv ul + ul li {
+				font-size: 12px;
+				color: #aaa;
+				padding: 2px 0;
+			}
+			.list-divider { display: none; }
+
+			/* 弹框 — 自定义结构，不用 FrozenUI 居中 */
+			.popup-wrap {
+				position: fixed; z-index: 9999;
+				top: 0; left: 0; width: 100%; height: 100%;
+				display: -webkit-box;
+				-webkit-box-pack: center;
+				-webkit-box-align: center;
+			}
+			.popup-mask {
+				position: absolute; top: 0; left: 0;
+				width: 100%; height: 100%;
+				background: rgba(0,0,0,0.4);
+			}
+			.popup-box {
+				position: relative; z-index: 1;
+				background: #fff; border-radius: 12px;
+				width: 85%; max-width: 360px;
+				box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+				overflow: hidden;
+			}
+			.popup-body { padding: 20px 16px 12px; }
+
+			/* 文件名行 — 始终左对齐 */
+			.popup-file-row {
+				display: -webkit-box;
+				-webkit-box-align: start;
+				width: 100%;
+				margin-bottom: 16px;
+			}
+			.file-icon { font-size: 20px; margin-right: 8px; line-height: 1.5; }
+			.file-name {
+				-webkit-box-flex: 1;
+				font-size: 16px; font-weight: 600;
+				color: #1a1a1a; line-height: 1.5;
+				word-break: break-word;
+			}
+
+			/* 本地播放按钮 */
+			.popup-play-btn {
+				display: block; width: 100%;
+				padding: 10px 0; margin-bottom: 8px;
+				background: #4A90D9; color: #fff;
+				border: none; border-radius: 8px;
+				font-size: 15px; text-align: center;
+				cursor: pointer;
+			}
+			.popup-play-btn:active { background: #357ABD; }
+
+			/* 投屏设备区 */
+			.popup-devices h4 {
+				font-size: 14px; color: #666;
+				margin: 12px 0 8px; font-weight: 400;
+			}
+			#deviceListUl { padding: 0; margin: 0; list-style: none; }
+			#deviceListUl .device-item {
+				display: inline-block; font-size: 13px; color: #4A90D9;
+				padding: 6px 12px; margin: 4px;
+				border: 1px solid #ddd; border-radius: 16px;
+				cursor: pointer;
+			}
+			#deviceListUl .device-item:active { background: #f0f0f0; }
+
+			/* 关闭按钮 */
+			.popup-footer {
+				border-top: 1px solid #eee;
+				text-align: center; line-height: 44px;
+			}
+			.popup-footer button {
+				width: 100%; border: none; background: none;
+				font-size: 16px; color: #666; cursor: pointer;
+			}
+			.popup-footer button:active { background: #f5f5f5; }
+
+			/* 隐藏存储元素 */
+			#playUrl { display: none; }
+
+			/* 本地网络播放区 */
+			.popup-localnet {
+				margin: 8px 0; padding: 8px;
+				background: #f8f9fa; border-radius: 8px;
+			}
+			.localnet-label { font-size: 12px; color: #999; margin-bottom: 4px; }
+			.localnet-row {
+				display: -webkit-box;
+				-webkit-box-align: center;
+			}
+			.localnet-link {
+				-webkit-box-flex: 1;
+				font-size: 12px; word-break: break-all;
+				color: #4A90D9; margin-right: 6px;
+			}
+			.localnet-copy {
+				white-space: nowrap; padding: 4px 10px;
+				font-size: 12px; border: 1px solid #ddd;
+				border-radius: 4px; background: #fff;
+				cursor: pointer; line-height: 1.4;
+			}
+			.localnet-copy:active { background: #f0f0f0; }
+			.localnet-copy.copied { color: #2e7d32; border-color: #2e7d32; }
+		</style>
     </head>
     <body style="width:100%;height:100%">
 		<div id="loadingDiv" class="ui-progress" style="display:none;width:100%;height:100%;position: absolute;z-index: 100;}">
@@ -31,64 +215,45 @@
 		<!-- 搜索框,返回时返回清理搜索结果 -->
 		<div id="searchDiv" class="ui-form-item ui-border-b"  action="" width="96%">
 				<label for="searchInput">搜索：</label>
-				<input type="text" id="searchInput" onchange="onSearchInputChange(this.value);" onclick="javascript:void(0);"/>
-				<a href="javascript:void(0);" class="ui-icon-close" style="position:relative;" onclick="clearSearch(true);"></a>
+				<input type="text" id="searchInput" autocomplete="off"/>
+				<a href="javascript:void(0);" class="ui-icon-close" style="position:relative;" id="searchClearBtn"></a>
 		</div>
-		<div id="playDialogDiv" class="ui-form ui-border-t" style="width:100%;display:none;z-index: 2;">
-			<div class="ui-dialog show" style="width:100%;height:100%%">
-				<div class="ui-dialog-cnt" style="width:90%;height:80%">
-					<div class="ui-dialog-bd" style="width:90%;height:80%;-webkit-box-align: baseline;text-align: left;padding-left:2%;-webkit-box-pack: initial;">
-						<div style="display:none">
-							<h4>本地播放地址:</h4>
-								<a id= "localplayUrl" href="" style="font-size:small;;word-wrap: break-word;overflow-wrap: anywhere;">_</a>
-							<br/>
-						</div>
-						<h4 style="margin-top: 2%;">远程播放地址:</h4>
-						<a id= "playUrl" href="" style="font-size:small;word-wrap: break-word;overflow-wrap: anywhere;">_</a>
-						<br/>
-						<h4 style="margin-top: 2%;">投屏设备:</h4>
-						<ul id="deviceListUl" class="ui-row" style="width: 100%;">
-							<li class="ui-col ui-col-50">搜索中...</li>
-						</ul>
+		<div id="playDialogDiv" class="popup-wrap" style="display:none;">
+			<div class="popup-mask"></div>
+			<div class="popup-box">
+				<div class="popup-body">
+					<div class="popup-file-row">
+						<span class="file-icon">📄</span>
+						<span id="fileNameDisplay" class="file-name"></span>
 					</div>
-					<div class="ui-dialog-ft" style="width:90%;height:15%" onclick="contentApi.closePlay()">
-						<button type="button" data-role="button">关闭</button>
+					<button id="localPlayBtn" class="popup-play-btn" style="display:none;">▶ 本地播放</button>
+					<div id="localNetSection" class="popup-localnet" style="display:none;">
+						<div class="localnet-label">本地网络播放</div>
+						<div class="localnet-row">
+							<a id="localNetUrl" class="localnet-link" target="_blank"></a>
+							<button id="copyUrlBtn" class="localnet-copy">复制链接</button>
+						</div>
+					</div>
+					<div class="popup-devices">
+						<h4>投屏设备</h4>
+						<ul id="deviceListUl"></ul>
 					</div>
 				</div>
+				<div class="popup-footer">
+					<button onclick="closePopup();contentApi.closePlay()">关闭</button>
+				</div>
 			</div>
+			<a id="playUrl" style="display:none"></a>
 		</div>
 		<div id="contentDiv" class="ui-form ui-border-t" style="width:100%;">
-			<div class="ui-form ui-border-t" style="width:100%;">
-				<ul class="ui-row" style="background: #DDDDDD; text-align: center;font-weight: 600;">
-					<li class="ui-col" style="width:14%;text-align: left;padding: 1px;">序号</li>
-					<li class="ui-col" style="width:85%;">名称</li>
-				</ul>
-			</div>
 			<div id="contentListDiv" class="ui-form ui-border-t" style="width:100%;">
-				<ul class="ui-row">
-					<li class="ui-col" style="width:100%;">1&emsp;名称获取页面内容的宽度和高度获取页面内</li>				
-					<li class="ui-col" style="width:50%;">类型: 文件夹</li>
-					<li class="ui-col" style="width:50%;">操作：🔄</li>
-				</ul>
-				<ul class="ui-row">
-					<li class="ui-col" style="width:100%;">大小: 125.35MB,状态码: 600</br>创建时间: 2024-09-06 18:05:12</li>
-				</ul>
-				<div style="width: 100%;height: 2px;margin: 5px 5px 5px 0px;background: #EEEEEE;"></div>
-				<ul class="ui-row">
-					<li class="ui-col" style="width:90%;" onclick="loadOrPlay('https://www.baidu.com',false)">2&emsp;名称获取页面内容的宽度和高度获取页面内容的宽度和高度</li>
-					<li class="ui-col" style="width:50%;">类型: 文件</li>
-					<li class="ui-col" style="width:50%;">操作：▶</li>
-				</ul>
-				<ul class="ui-row">
-					<li class="ui-col" style="width:100%;">状态码: 600,创建时间: 2024-09-06 18:05:12</li>
-				</ul>
 			</div>
 		</div>
     </body>
     <script>
     	function toJSON(obj){
 			if(typeof obj == 'string'){
-				return eval('(' + obj + ')');
+				return JSON.parse(obj);
 			}
 			if(typeof obj == 'object'){
 				return obj;
@@ -133,27 +298,72 @@
 			}
 		}
 
-		function openPopup(url,resName,localUrl){
-			console.info("传入的url: " + url);
-			$('#playDialogDiv').show();
-    		$("#contentDiv").css('visibility','hidden');
-    		$("#playUrl").attr("href",url);
-    		$("#playUrl").text(resName);
-    		if(localUrl != null && localUrl != ''){
-				$("#localplayUrl").attr("href",localUrl);
-				$("#localplayUrl").text(localUrl);
-    		}else{
-				$("#localplayUrl").attr("href","javascript:void(0)");
-				$("#localplayUrl").text('无');
-				$("#localplayUrl").addClass("disabled-link");
-    		}
-    		endLoading();
+		function truncateFileName(name, maxLen) {
+			if (!name) return '';
+			if (name.length <= maxLen) return name;
+			return name.substring(0, maxLen - 3) + '...';
 		}
+
+		function openPopupLoading(fileName) {
+			$('#playDialogDiv').show();
+			$("#contentDiv").css('visibility', 'hidden');
+			$('#fileNameDisplay').text(fileName ? '加载中... ' + fileName : '加载中...');
+			$("#playUrl").removeAttr('href data-filename');
+			$("#localPlayBtn").hide();
+			$("#localNetSection").hide();
+			$("#deviceListUl").html('<li style="color:#999;padding:8px;list-style:none;">搜索投屏设备中...</li>');
+			endLoading();
+		}
+
+		function openPopup(url, resName, localUrl) {
+			$('#playDialogDiv').show();
+			$("#contentDiv").css('visibility', 'hidden');
+
+			$("#playUrl").attr("href", url).attr("data-filename", resName);
+			if (localUrl) {
+				$("#playUrl").attr("data-localurl", localUrl);
+				$("#localPlayBtn").show();
+				$("#localNetSection").show();
+				$("#localNetUrl").attr("href", localUrl).text(localUrl);
+			} else {
+				$("#playUrl").removeAttr("data-localurl");
+				$("#localPlayBtn").hide();
+				$("#localNetSection").hide();
+			}
+
+			var displayName = truncateFileName(resName, 50);
+			$('#fileNameDisplay').text(displayName);
+			if (resName && resName.length > 50) {
+				$('#fileNameDisplay').attr('title', resName);
+			}
+
+			endLoading();
+		}
+
+		$("#localPlayBtn").on('click', function() {
+			var url = $("#playUrl").attr('data-localurl');
+			var name = $("#playUrl").attr('data-filename') || '';
+			if (url) contentApi.playLocal(url, name);
+		});
+
+		$("#copyUrlBtn").on('click', function() {
+			var url = $("#playUrl").attr('data-localurl');
+			if (!url) return;
+			var input = document.createElement('input');
+			input.value = url;
+			document.body.appendChild(input);
+			input.select();
+			document.execCommand('copy');
+			document.body.removeChild(input);
+			$(this).text('已复制').addClass('copied');
+			setTimeout(() => $(this).text('复制链接').removeClass('copied'), 2000);
+		});
 		
-		function closePopup(){
+		function closePopup() {
 			$('#playDialogDiv').hide();
-    		$("#contentDiv").css('visibility','visible');
-    		endLoading();
+			$("#contentDiv").css('visibility', 'visible');
+			$("#contentDiv").css('opacity', '1');
+			$("#loadingDiv").hide();
 		}
 		
 		function getFileSizeDescribe(size){
@@ -175,102 +385,174 @@
 			
 		}
 		
-		function loadOrPlay(relativePath,isDir){
-			//只有文件夹需要加载,文件走单独的操作按钮
-			if(!isDir){
+		function loadOrPlay(relativePath, isDir) {
+			if (!isDir) {
+				operate(relativePath, isDir);
 				return;
 			}
 			$("#loadingDiv").show();
-			setTimeout(showLoading, 100);
-			$("#contentDiv").css('visibility','hidden');
-			contentApi.setCurrentPath(relativePath,isDir);
+			showLoading();
+			$("#contentDiv").css('opacity', '0');
+			contentApi.setCurrentPath(relativePath, isDir);
 		}
 
-		function operate(relativePath,isDir){
+		function operate(relativePath, isDir) {
+			if (isDir) {
 				$("#loadingDiv").show();
-				setTimeout(showLoading, 100);
-				$("#contentDiv").css('visibility','hidden');
-			if(isDir){
-				//清理缓存
+				showLoading();
+				$("#contentDiv").css('opacity', '0');
 				contentApi.refresh(relativePath);
-			}else{
-				//弹窗播放
+			} else {
 				contentApi.showPlay(relativePath);
 			}
 		}
-		function startLoading(){
+		function startLoading() {
 			$("#loadingDiv").show();
-			setTimeout(showLoading, 100);
-			$("#contentDiv").css('visibility','hidden');
+			showLoading();
+			$("#contentDiv").css('opacity', '0');
 		}
-		function endLoading(){
+		function endLoading() {
+			$("#contentDiv").css('opacity', '1');
 			$("#loadingDiv").hide();
-			$("#contentDiv").css('visibility','visible');
 		}
 
 		function renderLine(line,index){
-			var created = line.created;
 			var isDir = line.dir;
-			//相对于 rootPath 的路径
 			var relativePath = line.relativePath;
-			//文件大小
 			var contentLength = line.contentLength;
-			//文件名称
-			var name = line.name;
-			//文件展示名称
-			var displayName = line.displayName;
-			//缓存的时间
-			var fileCacheTime = line.fileCacheTime;
-			//文件状态
-			var statusCode = line.statusCode;
-			
-			var str = '<ul class="ui-row" >';
-					str += '<li class="ui-col" style="width:100%;word-break: break-all;" onclick="loadOrPlay(\'' + relativePath + '\','+ isDir +')" >['+ index + ']&emsp;' + name +'</li>';
-					str += '<li class="ui-col" style="width:70%;" onclick="loadOrPlay(\'' + relativePath + '\','+ isDir +')" >类型: '+ (isDir ? '目录':'文件') +'</li>';
-					str += '<li class="ui-col" style="width:30%;" onclick="operate(\'' + relativePath + '\','+ isDir +')" >操作：'+ (isDir ? '🔄':'▶') +'</li>';
-				str += '</ul>';
-				str += '<ul class="ui-row"> ';
-					str += '<li class="ui-col" style="width:100%; font-size:smaller;" >大小: '+ getFileSizeDescribe(contentLength)
-					str += ',状态码: ' + statusCode +'</br>创建时间: '+ created +'</li>';
-				str += '</ul>'; 
-				str += '<div style="width: 100%;height: 2px;margin: 5px 5px 5px 0px;background: #EEEEEE;"></div>';
+			var name = line.name || '';
+			var created = line.created;
+
+			var nameEscaped = $('<span>').text(name).html();
+			var opIcon = isDir ? '🔄' : '▶';
+			var typeLabel = isDir ? '目录' : '文件';
+			var opClass = isDir ? 'operate-refresh' : 'operate-play';
+			var sizeStr = getFileSizeDescribe(contentLength);
+
+			var str = '<ul class="ui-row" data-path="' + encodeURIComponent(relativePath) + '" data-isdir="' + isDir + '">';
+				str += '<li class="ui-col li-load" style="width:100%;">'
+					 + '<span class="idx-badge">' + index + '</span>'
+					 + nameEscaped + '</li>';
+				str += '<li class="ui-col li-load" style="width:auto;">'
+					 + '<span class="type-tag type-' + (isDir ? 'dir' : 'file') + '">' + typeLabel + '</span></li>';
+				str += '<li class="ui-col li-operate ' + opClass + '" style="width:auto;text-align:right;float:right;">'
+					 + opIcon + '</li>';
+			str += '</ul>';
+			str += '<ul class="ui-row"> ';
+				str += '<li class="ui-col" style="width:100%; font-size:smaller;" >' + sizeStr
+					 + (created ? ' · ' + created : '') + '</li>';
+			str += '</ul>';
+			str += '<div class="list-divider"></div>';
 			return str;
 		}
 		
+		var fullListCache = [];
+
 		function renderContentData(list){
-			//$("#logDiv").html(list);
-			var content = list;
-			var contentList = toJSON(content);
-			var str = '';
-			for(var i = 0; i < 10000 && i < contentList.length ;i++){
-				//$("#logDiv").html($.toJSON(contentList[i]));
-				str += renderLine(contentList[i],i);
-			}
-			$("#contentListDiv").html(str);
+			fullListCache = toJSON(list) || [];
+			renderFilteredList(fullListCache);
 			endLoading();
 		}
-		
-		function pushToDeviceByName(deviceName){
-			var url = $("#playUrl").attr('href');
-			contentApi.pushToDevice(deviceName,url);
+
+		function renderFilteredList(list) {
+			var str = '';
+			for(var i = 0; i < 10000 && i < list.length ;i++){
+				str += renderLine(list[i], i);
+			}
+			$("#contentListDiv").html(str);
 		}
 
+		$("#contentListDiv").on('click', '.li-load', function(){
+			var $ul = $(this).closest('ul[data-path]');
+			var path = decodeURIComponent($ul.attr('data-path'));
+			var isDir = $ul.attr('data-isdir') === 'true';
+			loadOrPlay(path, isDir);
+		});
+
+		$("#contentListDiv").on('click', '.li-operate', function(){
+			var $ul = $(this).closest('ul[data-path]');
+			var path = decodeURIComponent($ul.attr('data-path'));
+			var isDir = $ul.attr('data-isdir') === 'true';
+			operate(path, isDir);
+		});
+		
+		function pushToDeviceByName(deviceName, fileName){
+			var url = $("#playUrl").attr('href');
+			if(!fileName) fileName = $("#playUrl").attr('data-filename') || '';
+			$('#deviceListUl').find('.device-item[data-devicename="' + encodeURIComponent(deviceName) + '"]').text('⏳ 正在投屏...');
+			contentApi.pushToDevice(deviceName, url, fileName);
+		}
+
+		function onCastResult(success){
+			var msg = success ? '投屏成功' : '投屏失败';
+			$('#deviceListUl').find('.device-item').each(function(){
+				if($(this).text().indexOf('⏳') === 0){
+					$(this).text(msg);
+					setTimeout(function(){
+						renderDLNADevices(deviceListCache);
+					}, 2000);
+				}
+			});
+		}
+
+		var deviceListCache = [];
+
 		function renderDLNADevices(list){
+			deviceListCache = toJSON(list) || [];
+			if (deviceListCache.length === 0) {
+				$('#deviceListUl').html('<li style="color:#999;padding:8px;list-style:none;">搜索投屏设备中...</li>');
+				return;
+			}
 			var str = '';
-			var arr = toJSON(list);
+			var arr = deviceListCache;
 			for(var i = 0; i < 10000 && i < arr.length ;i++){
-				str +='<li class="ui-col ui-col-50" style="font-size: small;color: #2121e0;margin-top: 1%;" onclick="pushToDeviceByName(\''+ arr[i] +'\')">'+ arr[i] +'</li>';
+				var name = $('<span>').text(arr[i]).html();
+				str +='<li class="device-item" data-devicename="' + encodeURIComponent(arr[i]) + '">'+ name +'</li>';
 			}
 			$('#deviceListUl').html(str);
 		}
 
-		function clearSearch(refresh){
-			if(refresh){
-				startLoading();
+		$('#deviceListUl').on('click', '.device-item', function(){
+			var name = decodeURIComponent($(this).attr('data-devicename'));
+			var fileName = $("#playUrl").attr('data-filename') || '';
+			pushToDeviceByName(name, fileName);
+		});
+
+		var searchTimer = null;
+
+		$("#searchInput").on('input', function() {
+			var val = $(this).val();
+			$("#searchDiv").toggleClass('has-text', val.length > 0);
+			if (!val) {
+				renderFilteredList(fullListCache);
+				return;
 			}
+			if (searchTimer) clearTimeout(searchTimer);
+			searchTimer = setTimeout(function() {
+				var upper = val.toUpperCase();
+				var filtered = [];
+				for (var i = 0; i < fullListCache.length; i++) {
+					if ((fullListCache[i].name || '').toUpperCase().indexOf(upper) !== -1) {
+						filtered.push(fullListCache[i]);
+					}
+				}
+				renderFilteredList(filtered);
+			}, 1000);
+		});
+
+		$("#searchClearBtn").on('click', function() {
 			$('#searchInput').val('');
-			if(refresh){
-				contentApi.list();
+			$("#searchDiv").removeClass('has-text');
+			if (searchTimer) clearTimeout(searchTimer);
+			renderFilteredList(fullListCache);
+		});
+
+		function clearSearch(refresh) {
+			$('#searchInput').val('');
+			$("#searchDiv").removeClass('has-text');
+			if (searchTimer) clearTimeout(searchTimer);
+			if (refresh) {
+				renderFilteredList(fullListCache);
 			}
 		}
 
@@ -279,17 +561,5 @@
 			contentApi.list();
 		}
 		initData();
-		
-		/*$("#login").on('click', function () {
-			var account = $("#account").val();
-			$("#account").val();
-			$("#loadingDiv").show();
-			setTimeout(showLoading, 100);
-			$("#contentDiv").hide();
-		});*/
-		//搜索框内容改变时
-		function onSearchInputChange(value){
-			contentApi.onSearchInputChange(value);
-		}
     </script>
 </html>

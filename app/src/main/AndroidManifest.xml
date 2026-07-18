@@ -25,5 +25,10 @@
             </intent-filter>
         </activity>
         <service android:name="com.tingfeng.webdav.client.support.MyAndroidUpnpServiceImpl"/>
+        <activity
+            android:name="com.tingfeng.webdav.client.controller.VideoPlayerActivity"
+            android:configChanges="orientation|screenSize"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:exported="false" />
     </application>
 </manifest>

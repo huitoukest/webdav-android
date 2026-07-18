@@ -21,6 +21,8 @@ import org.fourthline.cling.registry.Registry;
 import org.fourthline.cling.registry.RegistryListener;
 import org.fourthline.cling.support.avtransport.callback.SetAVTransportURI;
 
+import cn.hutool.core.io.FileUtil;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -132,9 +134,32 @@ public class DLNAUtil {
     }
 
 
-    public static void push(Device device,String url,Consumer<Boolean> successOrFailConsumer){
+    private static String mimeForUrl(String url) {
+        String ext = FileUtil.extName(url);
+        return MimeType.getType(ext, "video/mp4");
+    }
+
+    private static String buildMetadataXml(String url, String fileName) {
+        String mime = mimeForUrl(url);
+        String safeFileName = fileName != null ? fileName.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;") : "Video";
+        return "<?xml version=\"1.0\" encoding=\"utf-8\"?>"
+                + "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\""
+                + " xmlns:dc=\"http://purl.org/dc/elements/1.1/\""
+                + " xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\""
+                + " xmlns:dlna=\"urn:schemas-dlna-org:metadata-1-0/\">"
+                + "<item id=\"0\" parentID=\"-1\" restricted=\"true\">"
+                + "<dc:title>" + safeFileName + "</dc:title>"
+                + "<dc:creator>WebDAV</dc:creator>"
+                + "<upnp:class>object.item.videoItem</upnp:class>"
+                + "<res protocolInfo=\"http-get:*:" + mime + ":DLNA.ORG_OP=01;DLNA.ORG_CI=0\""
+                + ">" + url.replace("&", "&amp;") + "</res>"
+                + "</item></DIDL-Lite>";
+    }
+
+    public static void push(Device device, String url, String fileName, Consumer<Boolean> successOrFailConsumer){
         Service service = device.findService(new UDAServiceType("AVTransport"));
-        upnpService.getControlPoint().execute(new SetAVTransportURI(service, url, "NO METADATA") {
+        String metadata = buildMetadataXml(url, fileName);
+        upnpService.getControlPoint().execute(new SetAVTransportURI(service, url, metadata) {
             @Override
             public void success(ActionInvocation invocation) {
                 System.out.println("成功投屏: " + url);

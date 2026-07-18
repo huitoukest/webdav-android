@@ -93,20 +93,19 @@ public class MainActivity extends Activity {
     }
 
     @JavascriptInterface
-    public void saveConfig(String userName,String password,String baseUrl) {
+    public void saveConfig(String userName,String password,String baseUrl,String providerName) {
         if(ObjectUtils.isAnyEmpty(userName, password, baseUrl)){
             Toast.makeText(this, "账号、密码、基础url不能为空", Toast.LENGTH_SHORT).show();
         }
         try {
             File data = this.getFilesDir();
-            webdavConfig = ConfigUtil.readConfig(data.getAbsolutePath());
             webdavConfig = new WebdavConfig();
             webdavConfig.setUserName(userName);
             webdavConfig.setPassword(password);
             webdavConfig.setBaseUrl(baseUrl);
+            webdavConfig.setProviderName(providerName);
             ConfigUtil.saveConfig(webdavConfig, data.getAbsolutePath());
-            //初始化更多javaScript接口
-            this.runOnUiThread((Runnable) () -> {
+            this.runOnUiThread(() -> {
                 ContentController contentController = ContentController.getInstance(this, myWebView);
                 MainActivity.setJaaInterface(contentController, "contentApi");
                 contentController.setWebConfig(webdavConfig);

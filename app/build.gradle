@@ -78,6 +78,7 @@ dependencies {
     api 'org.eclipse.jetty:jetty-client:9.4.56.v20240826'
     api 'org.seamless.jetty:seamless-http:1.1.2'*/
 
+    implementation 'org.videolan.android:libvlc-all:3.6.0'
     implementation files('src\\main\\lib\\javax.servlet-api-3.1.0.jar')
     //cling 2.1.2依赖的jetty版本就是 8.1.22.v20160922
     implementation files('src\\main\\lib\\jetty-client-8.1.22.v20160922.jar')

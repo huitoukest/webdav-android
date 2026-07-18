@@ -4,12 +4,13 @@
 apply plugin: "com.android.application"
 
 android {
-    compileSdk 28
+    compileSdk 36
+    namespace "com.tingfeng.webdav"
 
     defaultConfig {
         applicationId "com.tingfeng.webdav"
         minSdk 24
-        targetSdk 28
+        targetSdk 36
         versionCode 103
         versionName "1.03"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -38,7 +39,7 @@ android {
     buildFeatures {
         viewBinding true
     }
-    buildToolsVersion '30.0.2'
+    buildToolsVersion '36.1.0'
 
     packagingOptions {
         exclude 'META-INF/LICENSE.txt'

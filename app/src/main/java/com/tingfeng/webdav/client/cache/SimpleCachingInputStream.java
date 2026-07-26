@@ -3,7 +3,6 @@ package com.tingfeng.webdav.client.cache;
 import android.util.Log;
 
 import com.tingfeng.webdav.client.uil.OKHttpUtil;
-import com.tingfeng.webdav.client.uil.RangeNotSatisfiableException;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -13,6 +12,10 @@ import java.util.concurrent.Semaphore;
 
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.io.IoUtil;
+import okhttp3.Call;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
 
 /**
  * 极简带缓存输入流 — per-block 文件存储 + 同步读 + 异步单线程写。
@@ -33,6 +36,9 @@ public class SimpleCachingInputStream extends InputStream {
     private final String username;
     private final String password;
     private final Semaphore webdavSemaphore;
+
+    // 当前正在执行的 OkHttp Call，用于 close() 时打断
+    private volatile Call currentCall;
 
     // 缓存参数
     private final String cacheDir;
@@ -172,6 +178,11 @@ public class SimpleCachingInputStream extends InputStream {
         if (closed) return;
         closed = true;
         blockData = null;
+        // 打断正在执行的 OkHttp 请求，线程即时释放
+        if (currentCall != null) {
+            currentCall.cancel();
+            currentCall = null;
+        }
     }
 
     // ========================================================================
@@ -242,7 +253,6 @@ public class SimpleCachingInputStream extends InputStream {
             blockEnd = -1; // 开放区间
         }
 
-        OKHttpUtil.RangeResponse response;
         try {
             webdavSemaphore.acquire();
         } catch (InterruptedException e) {
@@ -250,37 +260,65 @@ public class SimpleCachingInputStream extends InputStream {
             throw new IOException("等待 WebDAV 信号量中断: block=" + blockIdx, e);
         }
         try {
-            response = OKHttpUtil.executeRangeRequest(
-                    url, username, password, blockStart, blockEnd >= 0 ? blockEnd : null);
-        } catch (RangeNotSatisfiableException e) {
-            // 416 — 请求超出文件末尾
-            eof = true;
-            blockData = null;
-            return;
+            // 直接使用 OkHttpClient 创建 Call 以便持有引用用于 cancel
+            OkHttpClient client = OKHttpUtil.getClient(username, password);
+            String rangeValue = blockEnd >= 0 ? "bytes=" + blockStart + "-" + blockEnd
+                    : "bytes=" + blockStart + "-";
+            Request request = new Request.Builder()
+                    .url(url)
+                    .header("Range", rangeValue)
+                    .build();
+
+            currentCall = client.newCall(request);
+            Response okResponse = currentCall.execute();
+            int code = okResponse.code();
+
+            // 处理 416 — 请求超出文件末尾
+            if (code == 416) {
+                okResponse.close();
+                eof = true;
+                blockData = null;
+                return;
+            }
+
+            // 构建 RangeResponse，复用 OKHttpUtil 的解析逻辑
+            OKHttpUtil.RangeResponse rangeResponse;
+            if (code == 200) {
+                long contentLength = okResponse.body().contentLength();
+                rangeResponse = new OKHttpUtil.RangeResponse(200, okResponse.body().byteStream(), contentLength);
+            } else if (code == 206) {
+                String contentRange = okResponse.header("Content-Range");
+                long totalLen = OKHttpUtil.parseTotalLength(contentRange, blockStart);
+                rangeResponse = new OKHttpUtil.RangeResponse(206, okResponse.body().byteStream(), totalLen);
+            } else {
+                okResponse.close();
+                throw new IOException("Unexpected response code: " + code);
+            }
+
+            // 读取完整响应体
+            ByteArrayOutputStream baos = new ByteArrayOutputStream((int) BLOCK_SIZE);
+            try (InputStream body = rangeResponse.getBody()) {
+                IoUtil.copy(body, baos);
+            }
+            blockData = baos.toByteArray();
+            posInBlock = (int) (absolutePosition - blockStart);
+
+            Log.d(TAG, "WebDAV 获取: block=" + blockIdx + ", range=[" + blockStart + ","
+                    + (blockEnd >= 0 ? blockEnd : "EOF") + "], size=" + blockData.length);
+
+            // ---------- 提交异步写缓存 ----------
+            if (blockData.length > 0 && writeBehind != null) {
+                writeBehind.submitWrite(blockIdx, blockData);
+            }
+
+            // 若返回数据不足 BLOCK_SIZE，且不是因 totalLength 边界导致的末块，
+            // 说明已到文件末尾（文件总大小未知的情况）
+            if (blockData.length < BLOCK_SIZE && totalLength <= 0) {
+                // 后续无更多块
+            }
         } finally {
+            currentCall = null;
             webdavSemaphore.release();
-        }
-
-        // 读取完整响应体
-        ByteArrayOutputStream baos = new ByteArrayOutputStream((int) BLOCK_SIZE);
-        try (InputStream body = response.getBody()) {
-            IoUtil.copy(body, baos);
-        }
-        blockData = baos.toByteArray();
-        posInBlock = (int) (absolutePosition - blockStart);
-
-        Log.d(TAG, "WebDAV 获取: block=" + blockIdx + ", range=[" + blockStart + ","
-                + (blockEnd >= 0 ? blockEnd : "EOF") + "], size=" + blockData.length);
-
-        // ---------- 提交异步写缓存 ----------
-        if (blockData.length > 0 && writeBehind != null) {
-            writeBehind.submitWrite(blockIdx, blockData);
-        }
-
-        // 若返回数据不足 BLOCK_SIZE，且不是因 totalLength 边界导致的末块，
-        // 说明已到文件末尾（文件总大小未知的情况）
-        if (blockData.length < BLOCK_SIZE && totalLength <= 0) {
-            // 后续无更多块
         }
     }
 }

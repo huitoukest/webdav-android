@@ -143,7 +143,7 @@ public class OKHttpUtil {
      * @param start        起始字节（用于兜底）
      * @return 文件总大小，解析失败返回 0
      */
-    private static long parseTotalLength(String contentRange, long start) {
+    public static long parseTotalLength(String contentRange, long start) {
         if (contentRange == null) {
             return 0;
         }

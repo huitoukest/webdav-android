@@ -9,10 +9,90 @@
 	    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 	    <meta name="referrer" content="always">
 	    <title>content</title>
-	    <script src="zepto.min.js"/>
-	    <script src="zepto-selector.js"></script>
 	    <!-- 引入 FrozenUI -->
         <link rel="stylesheet" href="frozen.2.0.0.css"/>
+        <script>
+        // Minimal zepto-compatible shim — replaces removed zepto.min.js + zepto-selector.js
+        var $ = function(selector, context) {
+          if (typeof selector === 'string') {
+            if (selector.charAt(0) === '<') {
+              var d = document.createElement('div');
+              d.innerHTML = selector;
+              return $(d.firstChild);
+            }
+            var n = (context || document).querySelectorAll(selector), a = [], i;
+            for (i = 0; i < n.length; i++) a.push(n[i]);
+            return new $.init(a);
+          }
+          if (selector && selector.nodeType) return new $.init([selector]);
+          if (selector && selector.length !== undefined) return selector;
+          return new $.init([]);
+        };
+        $.init = function(a) {
+          for (var i = 0; i < a.length; i++) this[i] = a[i];
+          this.length = a.length;
+        };
+        $.init.prototype = $.fn = {
+          css: function(p, v) {
+            if (v === undefined) {
+              if (!this.length) return undefined;
+              var el = this[0], s = el.style[p];
+              return s || window.getComputedStyle(el)[p];
+            }
+            for (var i = 0; i < this.length; i++) this[i].style[p] = v;
+            return this;
+          },
+          show: function() { for (var i = 0; i < this.length; i++) this[i].style.display = ''; return this; },
+          hide: function() { for (var i = 0; i < this.length; i++) this[i].style.display = 'none'; return this; },
+          html: function(h) {
+            if (h === undefined) return this.length ? this[0].innerHTML : undefined;
+            for (var i = 0; i < this.length; i++) this[i].innerHTML = h;
+            return this;
+          },
+          text: function(t) {
+            if (t === undefined) return this.length ? this[0].textContent : undefined;
+            for (var i = 0; i < this.length; i++) this[i].textContent = t;
+            return this;
+          },
+          attr: function(n, v) {
+            if (v === undefined && typeof n === 'string') return this.length ? this[0].getAttribute(n) : undefined;
+            if (v === undefined) { for (var k in n) for (var i = 0; i < this.length; i++) this[i].setAttribute(k, n[k]); return this; }
+            for (var i = 0; i < this.length; i++) this[i].setAttribute(n, v);
+            return this;
+          },
+          removeAttr: function(n) {
+            var ns = n.split(' ');
+            for (var i = 0; i < this.length; i++) for (var j = 0; j < ns.length; j++) this[i].removeAttribute(ns[j]);
+            return this;
+          },
+          addClass: function(c) { for (var i = 0; i < this.length; i++) this[i].classList.add(c); return this; },
+          removeClass: function(c) { for (var i = 0; i < this.length; i++) this[i].classList.remove(c); return this; },
+          toggleClass: function(c, f) { for (var i = 0; i < this.length; i++) this[i].classList.toggle(c, f); return this; },
+          val: function(v) {
+            if (v === undefined) return this.length ? this[0].value : undefined;
+            for (var i = 0; i < this.length; i++) this[i].value = v;
+            return this;
+          },
+          on: function(e, a1, a2) {
+            var sel, handler;
+            if (a2) { sel = a1; handler = a2; } else { handler = a1; }
+            for (var i = 0; i < this.length; i++) {
+              (function(el) {
+                el.addEventListener(e, function(ev) {
+                  if (sel) {
+                    var t = ev.target;
+                    while (t && t !== el) { if (t.matches(sel)) { handler.call(t, ev); return; } t = t.parentElement; }
+                  } else { handler.call(el, ev); }
+                });
+              })(this[i]);
+            }
+            return this;
+          },
+          closest: function(s) { return this.length ? $(this[0].closest(s)) : $(); },
+          find: function(s) { return this.length ? $(s, this[0]) : $(); },
+          each: function(fn) { for (var i = 0; i < this.length; i++) fn.call(this[i], i, this[i]); return this; }
+        };
+        </script>
 		<style>
 			* { box-sizing: border-box; }
 			body { background: #f5f5f5; color: #333; font-size: 14px; margin: 0; padding: 0; }
@@ -143,17 +223,6 @@
 				word-break: break-word;
 			}
 
-			/* 本地播放按钮 */
-			.popup-play-btn {
-				display: block; width: 100%;
-				padding: 10px 0; margin-bottom: 8px;
-				background: #4A90D9; color: #fff;
-				border: none; border-radius: 8px;
-				font-size: 15px; text-align: center;
-				cursor: pointer;
-			}
-			.popup-play-btn:active { background: #357ABD; }
-
 			/* 投屏设备区 */
 			.popup-devices h4 {
 				font-size: 14px; color: #666;
@@ -226,9 +295,8 @@
 						<span class="file-icon">📄</span>
 						<span id="fileNameDisplay" class="file-name"></span>
 					</div>
-					<button id="localPlayBtn" class="popup-play-btn" style="display:none;">▶ 本地播放</button>
 					<div id="localNetSection" class="popup-localnet" style="display:none;">
-						<div class="localnet-label">本地网络播放</div>
+						<div class="localnet-label">网络播放</div>
 						<div class="localnet-row">
 							<a id="localNetUrl" class="localnet-link" target="_blank"></a>
 							<button id="copyUrlBtn" class="localnet-copy">复制链接</button>
@@ -309,10 +377,23 @@
 			$("#contentDiv").css('visibility', 'hidden');
 			$('#fileNameDisplay').text(fileName ? '加载中... ' + fileName : '加载中...');
 			$("#playUrl").removeAttr('href data-filename');
-			$("#localPlayBtn").hide();
 			$("#localNetSection").hide();
 			$("#deviceListUl").html('<li style="color:#999;padding:8px;list-style:none;">搜索投屏设备中...</li>');
 			endLoading();
+
+			// 启动定时轮询（2s 间隔），持续搜索设备
+			if (deviceRefreshTimer) clearInterval(deviceRefreshTimer);
+			deviceRefreshTimer = setInterval(function() {
+				contentApi.refreshDevices();
+			}, 2000);
+
+			// 10s 超时提示：如果 10 秒后仍无设备，显示"未发现投屏设备"
+			if (deviceSearchTimeout) clearTimeout(deviceSearchTimeout);
+			deviceSearchTimeout = setTimeout(function() {
+				if (deviceListCache.length === 0) {
+					$('#deviceListUl').html('<li style="color:#999;padding:8px;list-style:none;">未发现投屏设备</li>');
+				}
+			}, 10000);
 		}
 
 		function openPopup(url, resName, localUrl) {
@@ -322,12 +403,10 @@
 			$("#playUrl").attr("href", url).attr("data-filename", resName);
 			if (localUrl) {
 				$("#playUrl").attr("data-localurl", localUrl);
-				$("#localPlayBtn").show();
 				$("#localNetSection").show();
 				$("#localNetUrl").attr("href", localUrl).text(localUrl);
 			} else {
 				$("#playUrl").removeAttr("data-localurl");
-				$("#localPlayBtn").hide();
 				$("#localNetSection").hide();
 			}
 
@@ -339,12 +418,6 @@
 
 			endLoading();
 		}
-
-		$("#localPlayBtn").on('click', function() {
-			var url = $("#playUrl").attr('data-localurl');
-			var name = $("#playUrl").attr('data-filename') || '';
-			if (url) contentApi.playLocal(url, name);
-		});
 
 		$("#copyUrlBtn").on('click', function() {
 			var url = $("#playUrl").attr('data-localurl');
@@ -364,6 +437,16 @@
 			$("#contentDiv").css('visibility', 'visible');
 			$("#contentDiv").css('opacity', '1');
 			$("#loadingDiv").hide();
+
+			// 清理定时器和超时，避免泄漏
+			if (deviceRefreshTimer) {
+				clearInterval(deviceRefreshTimer);
+				deviceRefreshTimer = null;
+			}
+			if (deviceSearchTimeout) {
+				clearTimeout(deviceSearchTimeout);
+				deviceSearchTimeout = null;
+			}
 		}
 		
 		function getFileSizeDescribe(size){
@@ -496,12 +579,19 @@
 		}
 
 		var deviceListCache = [];
+		var deviceRefreshTimer = null;
+		var deviceSearchTimeout = null;
 
 		function renderDLNADevices(list){
 			deviceListCache = toJSON(list) || [];
 			if (deviceListCache.length === 0) {
 				$('#deviceListUl').html('<li style="color:#999;padding:8px;list-style:none;">搜索投屏设备中...</li>');
 				return;
+			}
+			// 有设备被发现，取消超时提示
+			if (deviceSearchTimeout) {
+				clearTimeout(deviceSearchTimeout);
+				deviceSearchTimeout = null;
 			}
 			var str = '';
 			var arr = deviceListCache;

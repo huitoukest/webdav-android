@@ -3,6 +3,7 @@ package com.tingfeng.webdav.client.support;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
 
+@Deprecated
 public class AsyncTaskExecutor implements Executor {
 
     private AtomicInteger currentSize = new AtomicInteger(0);

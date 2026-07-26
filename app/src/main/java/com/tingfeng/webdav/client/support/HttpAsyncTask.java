@@ -4,6 +4,7 @@ import android.os.AsyncTask;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
+@Deprecated
 public class HttpAsyncTask extends AsyncTask {
     private Runnable runnable;
     private AtomicInteger runningSize;

@@ -9,28 +9,211 @@
 	    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 	    <meta name="referrer" content="always">
 	    <title>index</title>
-	    <script src="zepto.min.js"/>
-	    <script src="zepto-selector.js"></script>
-	    <!-- 引入 FrozenUI -->
-        <link rel="stylesheet" href="frozen.2.0.0.css"/>
     <style>
-      #contentDiv { transition: opacity 0.15s ease; opacity: 1; }
+      /* ===== 基础重置 ===== */
+      body {
+        font-family: "Helvetica Neue", Helvetica, STHeiTi, sans-serif;
+        line-height: 1.5;
+        font-size: 16px;
+        color: #000;
+        background-color: #f2f2f2;
+        -webkit-user-select: none;
+        -webkit-text-size-adjust: 100%;
+        -webkit-tap-highlight-color: transparent;
+        outline: 0;
+      }
+      input, button, textarea, select, optgroup, option {
+        font-family: inherit;
+        font-size: inherit;
+        font-style: inherit;
+        font-weight: inherit;
+        outline: 0;
+      }
+      button {
+        -webkit-appearance: none;
+        border: 0;
+        background: none;
+      }
+      ::-webkit-input-placeholder { color: #bbb; }
+
+      /* ===== 进度条（loading） ===== */
+      .ui-progress {
+        overflow: hidden;
+        width: 100%;
+        height: 2px;
+        font-size: 0;
+        background-color: #e2e2e2;
+        -webkit-box-sizing: border-box;
+        box-sizing: border-box;
+      }
+      .ui-progress span {
+        display: block;
+        width: 0%;
+        background: #65d521;
+        height: 100%;
+        font-size: 0;
+      }
       #loadingDiv { transition: opacity 0.1s ease; }
-      .ui-form-item label { width: auto; min-width: 45px; }
-      #provider { flex: 1; height: 36px; border: 1px solid #ccc; border-radius: 4px; padding: 4px; text-align: left; }
+
+      /* ===== 表单容器 ===== */
+      .ui-form { background-color: #fff; }
+
+      /* ===== 边框线（1px retina 兼容） ===== */
+      .ui-border-t,
+      .ui-border-b {
+        position: relative;
+      }
+      .ui-border-t:before {
+        content: '';
+        display: block;
+        width: 100%;
+        position: absolute;
+        left: 0;
+        top: 0;
+        border-top: 1px solid #e9e9e9;
+        -webkit-transform-origin: left top;
+      }
+      .ui-border-b:before {
+        content: '';
+        display: block;
+        width: 100%;
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        border-bottom: 1px solid #e9e9e9;
+        -webkit-transform-origin: left bottom;
+      }
+
+      /* ===== 表单项行 ===== */
+      .ui-form-item {
+        position: relative;
+        font-size: 18px;
+        height: 46px;
+        line-height: 46px;
+        padding-right: 12px;
+        padding-left: 12px;
+        display: -webkit-box;
+        display: flex;
+        -webkit-box-orient: horizontal;
+        -webkit-box-direction: normal;
+        flex-direction: row;
+        -webkit-box-align: center;
+        align-items: center;
+      }
+      .ui-form-item label {
+        width: auto;
+        min-width: 45px;
+        -webkit-box-flex: 0;
+        flex: 0 0 auto;
+        text-align: left;
+        -webkit-box-sizing: border-box;
+        box-sizing: border-box;
+        display: block;
+      }
+      .ui-form-item input,
+      .ui-form-item select {
+        -webkit-box-flex: 1;
+        flex: 1;
+        min-width: 0;
+        width: auto;
+        -webkit-box-sizing: border-box;
+        box-sizing: border-box;
+        -webkit-appearance: none;
+        border: 0;
+        background: none;
+        padding-left: 24px;
+      }
+
+      /* ===== 云盘选择器 ===== */
+      #provider {
+        -webkit-box-flex: 1;
+        flex: 1;
+        height: 36px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        padding: 4px;
+        text-align: left;
+        background: #fff;
+        -webkit-appearance: none;
+        appearance: none;
+      }
+      /* 云盘选择器下拉箭头 */
+      .ui-form-item:first-of-type {
+        position: relative;
+      }
+      .ui-form-item:first-of-type::after {
+        content: '';
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        margin-top: -3px;
+        border-left: 6px solid transparent;
+        border-right: 6px solid transparent;
+        border-top: 8px solid #aaa;
+        pointer-events: none;
+      }
+
+      /* ===== 表单项右侧箭头（密码、地址行） ===== */
+      .ui-form-item-link:after {
+        content: "›";
+        display: block;
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        margin-top: -11px;
+        font-size: 22px;
+        color: #ccc;
+      }
+
+      /* ===== 按钮容器 ===== */
+      .ui-btn-wrap {
+        padding: 10px 12px;
+        display: -webkit-box;
+        display: flex;
+        -webkit-box-pack: center;
+        justify-content: center;
+      }
+      .ui-form .ui-btn-wrap {
+        padding: 27px 12px;
+      }
+
+      /* ===== 按钮 ===== */
+      .ui-btn-lg {
+        font-size: 17px;
+        height: 40px;
+        line-height: 40px;
+        display: block;
+        text-align: center;
+        width: 100%;
+        border-radius: 3px;
+        position: relative;
+        -webkit-box-sizing: border-box;
+        box-sizing: border-box;
+      }
+      .ui-btn-primary {
+        background-color: #12B7F5;
+        color: #fff;
+        border: 0;
+      }
+      .ui-btn-primary:active {
+        background: #0E98CB;
+        color: #fff;
+      }
+
+      #contentDiv { transition: opacity 0.15s ease; opacity: 1; padding: 5px 5px 0 5px; }
     </style>
     </head>
-    <body style="width:100%;height:100%">
+    <body style="width:100%;height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;">
 		<div id="loadingDiv" class="ui-progress" style="display:none;width:100%;height:100%">
 			<span id ="loadingSpan" style="width:30%;height:6%;margin-top:45%;margin-left:0%" ></span>
 		</div>
 		<div id="contentDiv" class="ui-form ui-border-t">
 			<form action="">
-				<div class="ui-form-item ui-border-b" style="display:-webkit-box;">
-					<label style="width:auto;min-width:45px;margin-right:8px;">
+				<div class="ui-form-item ui-border-b">
+					<label>
 						云盘
 					</label>
-					<select id="provider" style="flex:1;height:36px;border:1px solid #ccc;border-radius:4px;padding:4px;text-align:left;">
+					<select id="provider">
 						<option value="CLOUD_123">123云盘</option>
 						<option value="JIANGUO">坚果云</option>
 						<option value="CUSTOM">自定义地址</option>
@@ -61,7 +244,6 @@
 				</div>
 			</form>
 		</div>
-    </body>
     <script>
 		// 获取页面内容的宽度和高度
 		const pageWidth = document.documentElement.scrollWidth;
@@ -70,18 +252,28 @@
 		const screenWidth = window.screen.width;
 		const screenHeight = window.screen.height;
 		var lodingIndex = 0.0;
+		// 缓存 DOM 引用
+		const loadingSpan = document.querySelector("#loadingSpan");
+		const loadingDiv = document.querySelector("#loadingDiv");
+		const contentDiv = document.querySelector("#contentDiv");
+		const accountEl = document.querySelector("#account");
+		const passwordEl = document.querySelector("#password");
+		const baseUrlEl = document.querySelector("#baseUrl");
+		const providerEl = document.querySelector("#provider");
+		const loginBtn = document.querySelector("#login");
+
 		function showLoading(){
 			var leftOffset = (++lodingIndex % 38) / 50.0 * pageWidth + "px";
 			if(lodingIndex > 10000) lodingIndex = 0;
-			$("#loadingSpan").css("margin-left", leftOffset);
-			if($("#loadingDiv").css("display") != "none"){
+			loadingSpan.style.marginLeft = leftOffset;
+			if(loadingDiv.style.display != "none"){
 				setTimeout(showLoading, 100);
 			}
 		}
 		function startLoading(){
-			$("#loadingDiv").show();
+			loadingDiv.style.display = 'block';
 			showLoading();
-			$("#contentDiv").css('opacity', '0');
+			contentDiv.style.opacity = '0';
 		}
 		//读取配置
 		var PROVIDER_URLS = {
@@ -93,7 +285,7 @@
 	var config = null;
 	function readConfig(){
 		if(config == null && typeof loginApi != 'undefined'){
-			config = $.parseJSON(loginApi.readConfig());
+			config = JSON.parse(loginApi.readConfig());
 		}else{
 			console.info("no loginApi");
 		}
@@ -103,11 +295,11 @@
 	function setConfig() {
 		var c = readConfig();
 		if(c != null){
-			$("#account").val(c.userName || '');
-			$("#password").val(c.password || '');
-			$("#baseUrl").val(c.baseUrl || '');
+			accountEl.value = c.userName || '';
+			passwordEl.value = c.password || '';
+			baseUrlEl.value = c.baseUrl || '';
 			if(c.providerName){
-				$("#provider").val(c.providerName);
+				providerEl.value = c.providerName;
 				onProviderChange(c.providerName);
 			}
 		}
@@ -115,36 +307,37 @@
 
 	function onProviderChange(providerVal){
 		if(!providerVal){
-			providerVal = $("#provider").val();
+			providerVal = providerEl.value;
 		}
 		var url = PROVIDER_URLS[providerVal];
 		if(url){
-			$("#baseUrl").val(url);
+			baseUrlEl.value = url;
 		}
 		if(providerVal === 'CUSTOM'){
-			$("#baseUrl").prop('readonly', false);
+			baseUrlEl.readOnly = false;
 		}else{
-			$("#baseUrl").prop('readonly', true);
+			baseUrlEl.readOnly = true;
 		}
 	}
 
-	$("#provider").on('change', function(){
-		onProviderChange($(this).val());
+	providerEl.addEventListener('change', function(){
+		onProviderChange(this.value);
 	});
 
 	setConfig();
 
-	$("#login").on('click', function () {
-		var account = $("#account").val();
+	loginBtn.addEventListener('click', function () {
+		var account = accountEl.value;
 		startLoading();
 
-		var pass = $("#password").val();
-		var baseUrl = $("#baseUrl").val();
-		var provider = $("#provider").val();
+		var pass = passwordEl.value;
+		var baseUrl = baseUrlEl.value;
+		var provider = providerEl.value;
 		if(typeof loginApi != 'undefined'){
 			loginApi.saveConfig(account, pass, baseUrl, provider);
 		}
 		window.location.href="content.html";
 	});
     </script>
+    </body>
 </html>

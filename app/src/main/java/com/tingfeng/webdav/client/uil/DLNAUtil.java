@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.IBinder;
+import android.util.Log;
 
 import com.tingfeng.webdav.client.support.MyAndroidUpnpServiceImpl;
 
@@ -32,7 +33,7 @@ import java.util.stream.Collectors;
 
 public class DLNAUtil {
     private static final List<Device> DEVICES = new ArrayList<>();
-    private static Consumer<List<Device>> DEVICES_CONSUMER = null;
+    private static Consumer<List<Device>> devicesConsumer = null;
     private static AndroidUpnpService upnpService;
     private static RegistryListener deviceRegistryListener;
     private static ServiceConnection serviceConnection;
@@ -47,8 +48,8 @@ public class DLNAUtil {
                 if (!DEVICES.contains(device)) {
                     DEVICES.add(device);
                 }
-                if (DEVICES_CONSUMER != null) {
-                    DEVICES_CONSUMER.accept(DEVICES);
+                if (devicesConsumer != null) {
+                    devicesConsumer.accept(DEVICES);
                 }
                 super.deviceAdded(registry, device);
             }
@@ -58,8 +59,8 @@ public class DLNAUtil {
                 if (DEVICES.contains(device)) {
                     DEVICES.remove(device);
                 }
-                if (DEVICES_CONSUMER != null) {
-                    DEVICES_CONSUMER.accept(DEVICES);
+                if (devicesConsumer != null) {
+                    devicesConsumer.accept(DEVICES);
                 }
                 super.deviceRemoved(registry, device);
             }
@@ -85,6 +86,11 @@ public class DLNAUtil {
     }
 
     public static void startSearch(Activity activity){
+        if (upnpService != null) {
+            // Already connected, just trigger a new search
+            upnpService.getControlPoint().search();
+            return;
+        }
         initConnection();
         // This will start the UPnP service if it wasn't already started
         activity.getApplicationContext().bindService(new Intent(activity, MyAndroidUpnpServiceImpl.class),
@@ -112,8 +118,8 @@ public class DLNAUtil {
         return DEVICES;
     }
 
-    public static void setDevicesConsumer(Consumer<List<Device>> devicesConsumer){
-        DEVICES_CONSUMER = devicesConsumer;
+    public static void setDevicesConsumer(Consumer<List<Device>> consumer){
+        DLNAUtil.devicesConsumer = consumer;
     }
 
     public static List<String> getDeviceNames(Collection<Device> devices){
@@ -162,7 +168,7 @@ public class DLNAUtil {
         upnpService.getControlPoint().execute(new SetAVTransportURI(service, url, metadata) {
             @Override
             public void success(ActionInvocation invocation) {
-                System.out.println("成功投屏: " + url);
+                Log.i("DLNAUtil", "投屏成功: " + url);
                 if(successOrFailConsumer != null){
                     successOrFailConsumer.accept(true);
                 }
@@ -171,11 +177,10 @@ public class DLNAUtil {
 
             @Override
             public void failure(ActionInvocation invocation, UpnpResponse operation, String defaultMsg) {
-                System.out.println("失败投屏: " + url);
+                Log.w("DLNAUtil", "投屏失败: " + url + ", msg: " + defaultMsg);
                 if(successOrFailConsumer != null){
                     successOrFailConsumer.accept(false);
                 }
-                System.out.println("failure");
             }
         });
     }

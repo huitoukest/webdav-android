@@ -1,6 +1,7 @@
 package com.tingfeng.webdav.client.controller;
 
 import android.app.Activity;
+import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
@@ -35,7 +36,7 @@ public class ContentController {
     private WebdavClientContext webdavClientContext;
     private Activity activity;
     private WebView webView;
-    private static SimpleServer simpleServer;
+    private static volatile SimpleServer simpleServer;
     private ContentController(){
     }
 
@@ -117,20 +118,55 @@ public class ContentController {
 
         // Phase 2: 后台获取 URL + 启动服务器
         AppUtil.executeInEventPool(() -> {
+            // 设置设备发现回调，弹窗打开后实时接收发现的设备
+            DLNAUtil.setDevicesConsumer(updatedDevices -> {
+                List<String> names = DLNAUtil.getDeviceNames(updatedDevices);
+                activity.runOnUiThread(() -> {
+                    String safeNames = JSON.toJSONString(names);
+                    webView.evaluateJavascript("javascript:renderDLNADevices(" + safeNames + ")", value -> {});
+                });
+            });
             String remoteUrl = "error";
             String localUrl = null;
             try {
                 remoteUrl = this.webdavClientContext.getPlayUrl(relativePath);
                 DLNAUtil.getCurrentDevices(activity);
+                // 关闭旧 server，释放端口，防止端口冲突
+                if (simpleServer != null) {
+                    try {
+                        simpleServer.getRawServer().stop(1);
+                    } catch (Exception ignored) {
+                    }
+                    simpleServer = null;
+                }
                 HttpServerInfo<SimpleServer> serverInfo = this.webdavClientContext.startServer(
                         IpUtil.getWifiIp(activity), relativePath);
                 if (serverInfo != null) {
                     localUrl = serverInfo.getUrl();
+                    // 将新 server 赋值给 static 变量，供 closePlay 正确关闭
+                    simpleServer = serverInfo.getServer();
+                } else {
+                    // 索引补偿：刷新索引后重试一次
+                    this.webdavClientContext.refreshIndex(relativePath);
+                    HttpServerInfo<SimpleServer> retryInfo = this.webdavClientContext.startServer(
+                            IpUtil.getWifiIp(activity), relativePath);
+                    if (retryInfo != null) {
+                        localUrl = retryInfo.getUrl();
+                        simpleServer = retryInfo.getServer();
+                    }
                 }
             } catch (Exception e) {
                 e.printStackTrace();
-                remoteUrl = e.getMessage();
-            }finally {
+                // 仅当 getPlayUrl 失败（remoteUrl 仍为默认值）时才覆盖，避免已成功获取的 remoteUrl 被异常消息污染
+                if ("error".equals(remoteUrl)) {
+                    remoteUrl = e.getMessage();
+                }
+                // 异常降级：确保 server 状态干净
+                if (simpleServer != null) {
+                    try { simpleServer.getRawServer().stop(1); } catch (Exception ignored) {}
+                    simpleServer = null;
+                }
+            } finally {
                 String finalRemoteUrl = remoteUrl;
                 String finalLocalUrl = localUrl;
                 List<String> finalDeviceNames = DLNAUtil.getDeviceNames(DLNAUtil.getCurrentDevices(activity));
@@ -150,8 +186,8 @@ public class ContentController {
     @JavascriptInterface
     public void playLocal(String url, String fileName) {
         this.activity.runOnUiThread(() -> {
-            dialogMod.set(false);
-            PlayerLauncher.playLocal(activity, url, fileName);
+            // dialogMod 保持 true，确保 closePlay() 能正常关闭 HTTP 服务器
+            PlayerLauncher.play(activity, url, fileName);
         });
     }
 
@@ -191,19 +227,36 @@ public class ContentController {
     }
 
     @JavascriptInterface
-    public void closePlay(){
-        this.activity.runOnUiThread((Runnable) () -> {
-            JsUtil.startLoading(activity, webView);
-            AppUtil.executeInEventPool(() -> {
-                try{
-                    if(simpleServer != null) {
-                        simpleServer.getRawServer().stop(2);
-                    }
-                } finally {
-                    dialogMod.set(false);
-                    JsUtil.endLoading(activity, webView);
-                }
+    public void refreshDevices(){
+        AppUtil.executeInEventPool(() -> {
+            List<Device> devices = DLNAUtil.getCurrentDevices(activity);
+            List<String> deviceNames = DLNAUtil.getDeviceNames(devices);
+            activity.runOnUiThread(() -> {
+                String safeDevices = JSON.toJSONString(deviceNames);
+                webView.evaluateJavascript("javascript:renderDLNADevices(" + safeDevices + ")", value -> {});
             });
+        });
+    }
+
+    @JavascriptInterface
+    public void closePlay(){
+        // dialogMod fence: 防止重复调用，避免快速点击时多次执行
+        if (!dialogMod.getAndSet(false)) {
+            return;
+        }
+        // 清理 consumer，避免泄漏
+        DLNAUtil.setDevicesConsumer(null);
+        // 异步后台停服，不阻塞 UI，不显示 loading
+        AppUtil.executeInEventPool(() -> {
+            try{
+                if(simpleServer != null) {
+                    simpleServer.getRawServer().stop(1);
+                    simpleServer = null;
+                }
+            } catch (Exception e) {
+                Log.e("closePlay", "stop server error", e);
+                simpleServer = null;
+            }
         });
     }
 
@@ -215,6 +268,7 @@ public class ContentController {
      */
     @JavascriptInterface
     public void refresh(String relativePath) throws IOException {
+        if(relativePath == null) return;
         this.activity.runOnUiThread((Runnable) () -> {
             this.webdavClientContext.cleanCache(relativePath);
             if(this.webdavClientContext.getCurrentPath().endsWith(relativePath)) {

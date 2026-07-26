@@ -5,6 +5,7 @@ import com.thegrizzlylabs.sardineandroid.impl.handler.InputStreamResponseHandler
 import com.thegrizzlylabs.sardineandroid.util.SardineUtil;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -27,9 +28,9 @@ public class OKHttpUtil {
                 if(okHttpClient == null){
                     OkHttpClient.Builder builder = new OkHttpClient.Builder()
                             .connectionPool(HTTP_POOL)
-                            .connectTimeout(30,TimeUnit.SECONDS)
-                            .readTimeout(1,TimeUnit.DAYS)
-                            .writeTimeout(1,TimeUnit.DAYS)
+                            .connectTimeout(15, TimeUnit.SECONDS)
+                            .readTimeout(30, TimeUnit.SECONDS)
+                            .writeTimeout(30, TimeUnit.SECONDS)
                             .retryOnConnectionFailure(true)
                             ;
                     builder.addInterceptor(new AuthenticationInterceptor(username, password));
@@ -61,6 +62,135 @@ public class OKHttpUtil {
         return response;
     }
 
+
+    public static class RangeResponse {
+        private final int code;
+        private final InputStream body;
+        private final long totalLength;
+
+        public RangeResponse(int code, InputStream body, long totalLength) {
+            this.code = code;
+            this.body = body;
+            this.totalLength = totalLength;
+        }
+
+        public int getCode() {
+            return code;
+        }
+
+        public InputStream getBody() {
+            return body;
+        }
+
+        public long getTotalLength() {
+            return totalLength;
+        }
+    }
+
+    /**
+     * 手动发送带 Range 头的 HTTP 请求并自行判断响应状态码
+     * 绕过 getResponse() 中 isSuccessful() 检查（416 会直接抛异常）
+     *
+     * @param url      请求地址
+     * @param username 用户名
+     * @param password 密码
+     * @param start    起始字节
+     * @param end      结束字节（可为 null 表示到文件末尾）
+     * @return RangeResponse 包含状态码、输入流和总长度
+     * @throws IOException                   请求失败或非预期状态码
+     * @throws RangeNotSatisfiableException  服务器返回 416
+     */
+    public static RangeResponse executeRangeRequest(String url, String username, String password, long start, Long end) throws IOException, RangeNotSatisfiableException {
+        OkHttpClient client = getClient(username, password);
+
+        String rangeValue = end != null ? "bytes=" + start + "-" + end : "bytes=" + start + "-";
+        Request request = new Request.Builder()
+                .url(url)
+                .header("Range", rangeValue)
+                .build();
+
+        Response response = client.newCall(request).execute();
+
+        int code = response.code();
+
+        if (code == 416) {
+            response.close();
+            throw new RangeNotSatisfiableException();
+        }
+
+        if (code == 200) {
+            // 200 响应表示服务器不支持 Range 请求（或请求不含 Range 头），返回的是完整文件内容
+            // 此时 contentLength 即为文件总大小（totalLength），作为 RangeResponse.totalLength 返回
+            long contentLength = response.body().contentLength();
+            return new RangeResponse(200, response.body().byteStream(), contentLength);
+        }
+
+        if (code == 206) {
+            String contentRange = response.header("Content-Range");
+            long totalLength = parseTotalLength(contentRange, start);
+            return new RangeResponse(206, response.body().byteStream(), totalLength);
+        }
+
+        response.close();
+        throw new IOException("Unexpected response code: " + code);
+    }
+
+    /**
+     * 从 Content-Range 头解析文件总大小
+     * 格式: "bytes start-end/total"
+     *
+     * @param contentRange Content-Range 头值
+     * @param start        起始字节（用于兜底）
+     * @return 文件总大小，解析失败返回 0
+     */
+    private static long parseTotalLength(String contentRange, long start) {
+        if (contentRange == null) {
+            return 0;
+        }
+        int slashIndex = contentRange.lastIndexOf('/');
+        if (slashIndex < 0) {
+            return 0;
+        }
+        String totalStr = contentRange.substring(slashIndex + 1);
+        if ("*".equals(totalStr)) {
+            return 0;
+        }
+        try {
+            return Long.parseLong(totalStr);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /**
+     * 发送 HEAD 请求获取文件总大小（Content-Length）
+     * 用于在发送 Range 请求前探测文件总大小，避免 StreamCacheProxy 因 totalLength 未知
+     * 而降级为 200 响应而非 206 Partial Content。
+     *
+     * @param url      请求地址
+     * @param username WebDAV 用户名
+     * @param password WebDAV 密码
+     * @return Content-Length 值，HEAD 请求失败或服务器未返回 Content-Length 时返回 -1
+     */
+    public static long headContentLength(String url, String username, String password) {
+        try {
+            OkHttpClient client = getClient(username, password);
+            Request request = new Request.Builder()
+                    .url(url)
+                    .head()
+                    .build();
+            Response response = client.newCall(request).execute();
+            if (!response.isSuccessful()) {
+                response.close();
+                return -1;
+            }
+            long length = response.body().contentLength();
+            response.close();
+            return length > 0 ? length : -1;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
 
     private static class AuthenticationInterceptor implements Interceptor {
 

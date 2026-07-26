@@ -140,6 +140,7 @@ public class WebdavClientContext {
      * @param relativePath
      */
     public synchronized void cleanCache(String relativePath){
+        if(relativePath == null) return;
         List<RemoteFileInfo> list = fileCache.getList(relativePath,RemoteFileInfo.class);
         if(CollectionUtil.isNotEmpty(list)){
             List<String> keys = list.stream().map(RemoteFileInfo::getRelativePath).collect(Collectors.toList());
@@ -328,5 +329,25 @@ public class WebdavClientContext {
         url = String.format("%s://%s:%s@%s", split[0], globleWebdavConfig.getUserName(), globleWebdavConfig.getPassword(), split[1]);
         String encodeUrl = URLEncodeUtil.encode(url, StandardCharsets.UTF_8);
         return encodeUrl;
+    }
+
+    /**
+     * 刷新索引，补偿 startServer 找不到文件的情况。
+     * 当 indexToResMap 中不存在指定文件的条目时，清理父目录缓存并重新拉取列表以重建索引。
+     * @param relativePath 文件相对路径
+     */
+    public synchronized void refreshIndex(String relativePath) {
+        if(relativePath == null) return;
+        String parentPath = getParentPath(relativePath);
+        cleanCache(parentPath);
+        String savedPath = this.currentPath;
+        try {
+            this.currentPath = parentPath;
+            list(); // 重新拉取列表，重建 indexToResMap
+        } catch (IOException e) {
+            Log.e("WebdavClientContext", "refreshIndex error for: " + relativePath, e);
+        } finally {
+            this.currentPath = savedPath;
+        }
     }
 }

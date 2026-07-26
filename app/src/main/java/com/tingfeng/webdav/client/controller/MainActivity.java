@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
 
         WebSettings settings = myWebView.getSettings();
         settings.setJavaScriptEnabled(true);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         myWebView.setWebViewClient(new WebViewClient(){
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
@@ -66,7 +67,8 @@ public class MainActivity extends Activity {
         });
         //API 17以前addJavascriptInterface的直接添加; api17之后需要添加注解，否则addJavascriptInterface方法会失效。
         myWebView.addJavascriptInterface(this, "loginApi");
-        myWebView.loadUrl("file:android_asset/page/index.html");
+        myWebView.clearCache(true);
+        myWebView.loadUrl("file:///android_asset/page/index.html");
 
         if (!PermissionUtil.hasPermissions(getApplicationContext())) {
             PermissionUtil.requestPermissions(this);

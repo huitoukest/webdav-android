@@ -106,4 +106,5 @@ lint/tmp/
 *.hprof
 >>>>>>> 7bb9940a1de8f0d68d0426b24a9907a8bd3f5a00
 /app/release
-/.code
+/.code/
+/target/

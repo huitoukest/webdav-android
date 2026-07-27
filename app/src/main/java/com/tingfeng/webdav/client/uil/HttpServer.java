@@ -80,7 +80,7 @@ public class HttpServer {
         // 无 Range 头 → 使用 cacheProxy.read(0, null) 使数据经过缓存层写入本地缓存（HTTP 200）
         if (range == null || range.isEmpty()) {
             Log.i("HttpServer", "无 Range 请求，通过 cacheProxy.read() 获取并缓存内容");
-            // 主动探测文件总大小，确保 SimpleCachingInputStream 使用正确的 totalLength
+            // 主动探测文件总大小，确保 CombinedInputStream 使用正确的 totalLength
             if (cacheProxy.getTotalLength() <= 0) {
                 cacheProxy.probeTotalLength();
             }

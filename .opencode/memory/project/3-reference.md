@@ -30,7 +30,6 @@ gradlew.bat assembleDebug -Pabi=x86,x86_64,armeabi-v7a,armeabi
 | 🔗 **4thline.org Maven 仓库** | `http://4thline.org/m2` 使用 HTTP（非 HTTPS），已配置 `allowInsecureProtocol = true` |
 | 🔄 **缓存过期 BUG** | FileCache 注释标注：从不过期调整为过期时部分缓存文件清理不掉 |
 | 🔇 **CLOSE_WAIT** | OKHttpClient readTimeout=1天可能导致连接泄漏，需关注 |
-| 🎬 **VLC 缓存** | VideoPlayerActivity 网络缓存 30s，50MB 上限，弱网播放注意调整 |
 
 ## 修改红线
 
@@ -48,7 +47,7 @@ gradlew.bat assembleDebug -Pabi=x86,x86_64,armeabi-v7a,armeabi
 | 前端工具 | `app/src/main/assets/page/tingfeng-tools.js` | JS 异步转同步工具 |
 | WebDAV 核心 | `.../support/WebdavClientContext.java` | 列出文件、读取流、启动本地代理 |
 | HTTP 服务器 | `.../uil/HttpServer.java` | 嵌入式 Jetty 的 Range 分片服务 |
-| 视频播放 | `.../controller/VideoPlayerActivity.java` | VLC 播放器封装 |
+| 视频播放 | 外部 VLC App | via PlayerLauncher.play() |
 | DLNA 投屏 | `.../uil/DLNAUtil.java` | UPnP 设备发现和推流 |
 | 配置文件 | `app/build.gradle` | 所有依赖和构建配置 |
 | 前端库 | `assets/page/zepto.min.js`, `frozen.2.0.0.css` | 前端框架 |

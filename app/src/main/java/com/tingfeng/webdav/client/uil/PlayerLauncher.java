@@ -6,8 +6,6 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.widget.Toast;
 
-import com.tingfeng.webdav.client.controller.VideoPlayerActivity;
-
 public class PlayerLauncher {
 
     private static final String VLC_PACKAGE = "org.videolan.vlc";
@@ -43,11 +41,4 @@ public class PlayerLauncher {
         Toast.makeText(context, "请安装 VLC 播放器", Toast.LENGTH_LONG).show();
     }
 
-    public static void playLocal(Context context, String url, String displayName) {
-        Intent intent = new Intent(context, VideoPlayerActivity.class);
-        intent.putExtra("videoUrl", url);
-        intent.putExtra("displayName", displayName);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        context.startActivity(intent);
-    }
 }

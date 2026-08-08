@@ -34,7 +34,7 @@ import cn.hutool.http.server.SimpleServer;
 
 public class HttpServer {
 
-    static final int BUFFER_SIZE = 10240;
+    static final int BUFFER_SIZE = 65536;
     static final int CACHE_BLOCK_SIZE = 1024 * 1024;
 
     private static final AtomicInteger POOL_COUNTER = new AtomicInteger(1);

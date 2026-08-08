@@ -34,23 +34,24 @@ gradlew.bat assembleDebug -Pabi=x86,x86_64,armeabi-v7a,armeabi
 ## 修改红线
 
 - ❌ 不改 `com.tingfeng` 包前缀（与第三方库 `tingfengutil-java-base` 同命名空间）
-- ❌ 不改 WebView JS Bridge 签名（已暴露给前端页面）
 - ❌ 不移除 `local.properties`（含 SDK 路径）
+- ⚠️ 项目已完全原生化（2026-08）：UI 层为原生 View（登录表单 + RecyclerView 内容页 + 播放 Dialog），`assets/page/` 与 `JsUtil.java` 已删除，**禁止回退到 WebView/JS Bridge 方案**
 
 ## 关键文件索引
 
 | 文件 | 位置 | 用途 |
 |------|------|------|
-| 应用入口 | `app/src/main/.../controller/MainActivity.java` | 启动 Activity，配置 WebView |
-| 配置页面 | `app/src/main/assets/page/index.html` | WebDAV 账号配置页面 |
-| 内容页面 | `app/src/main/assets/page/content.html` (565行) | 文件浏览/搜索/播放/投屏页面 |
-| 前端工具 | `app/src/main/assets/page/tingfeng-tools.js` | JS 异步转同步工具 |
+| 应用入口 | `app/src/main/.../controller/MainActivity.java` | 启动 Activity：登录表单 + 内容页（RecyclerView/搜索/播放 Dialog） |
+| 内容控制器 | `.../controller/ContentController.java` | 文件列表/播放/投屏业务，通过 `ContentCallback` 驱动 UI |
+| 登录表单 | `app/src/main/res/layout/activity_main.xml` | 原生登录表单（云盘/账号/密码/地址） |
+| 内容页布局 | `app/src/main/res/layout/activity_content.xml` | 搜索框 + 文件列表 + loading 遮罩 |
+| 列表项 | `app/src/main/res/layout/item_file_list.xml` | 文件/目录行 |
+| 播放弹窗 | `app/src/main/res/layout/dialog_play.xml` | 网络播放/复制/投屏设备/关闭 |
 | WebDAV 核心 | `.../support/WebdavClientContext.java` | 列出文件、读取流、启动本地代理 |
 | HTTP 服务器 | `.../uil/HttpServer.java` | 嵌入式 Jetty 的 Range 分片服务 |
 | 视频播放 | 外部 VLC App | via PlayerLauncher.play() |
 | DLNA 投屏 | `.../uil/DLNAUtil.java` | UPnP 设备发现和推流 |
 | 配置文件 | `app/build.gradle` | 所有依赖和构建配置 |
-| 前端库 | `assets/page/zepto.min.js`, `frozen.2.0.0.css` | 前端框架 |
 
 ## 环境要求
 

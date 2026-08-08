@@ -15,7 +15,7 @@
 | 构建偏好 | 阿里云 Maven 镜像为默认仓库 | `build.gradle:5-20` |
 | 构建配置 | ABI 拆分打包启用，universal APK 同时生成 | `build.gradle:19-27` |
 | 线程模型 | 单线程 Event Pool + 双线程 Task Pool 分离 | `AppUtil.java:11-14` |
-| 前端方案 | Zepto.js（轻量 jQuery 替代）+ FrozenUI CSS 作为 UI 框架 | `assets/page/` |
+| 前端方案 | 已完全原生化：原生 View + RecyclerView（2026-08 迁移完成，WebView/HTML 已删除） | `assets/page/` 已删 |
 
 ## 历史记录
 

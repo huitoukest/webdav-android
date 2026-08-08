@@ -32,7 +32,7 @@ import cn.hutool.core.io.FileUtil;
  * 当 .tmp → .cache 重命名成功后触发，用于通知 StreamCacheProxy 更新内存索引。
  */
 @FunctionalInterface
-public interface CacheWriteListener {
+interface CacheWriteListener {
     void onCacheWriteCompleted(int blockIndex);
 }
 

@@ -28,11 +28,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 public class DLNAUtil {
-    private static final List<Device> DEVICES = new ArrayList<>();
+    private static final List<Device> DEVICES = new CopyOnWriteArrayList<>();
     private static Consumer<List<Device>> devicesConsumer = null;
     private static AndroidUpnpService upnpService;
     private static RegistryListener deviceRegistryListener;

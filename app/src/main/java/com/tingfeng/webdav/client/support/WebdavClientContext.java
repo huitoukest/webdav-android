@@ -106,6 +106,17 @@ public class WebdavClientContext {
         return this.sardine;
     }
 
+    /**
+     * 登录凭据校验：PROPFIND 请求验证账号密码
+     * 不写缓存、不改路径、不递归，仅验证凭据有效性
+     * 凭据错误时抛 SardineException(401/403)
+     */
+    public void verifyLogin() throws IOException {
+        String url = toStanderUrl(this.rootPath + this.currentPath);
+        String encodeUrl = URLEncodeUtil.encode(url, StandardCharsets.UTF_8);
+        this.getSardine().list(encodeUrl);
+    }
+
     public synchronized List<RemoteFileInfo> list() throws IOException {
         Date date = new Date();
         List<RemoteFileInfo> list = fileCache.getList(this.currentPath,RemoteFileInfo.class);

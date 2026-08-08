@@ -1,11 +1,10 @@
 package com.tingfeng.webdav.client.controller;
 
 import android.app.Activity;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
-import android.webkit.JavascriptInterface;
-import android.webkit.WebView;
 
-import com.alibaba.fastjson.JSON;
 import com.tingfeng.webdav.client.bean.HttpServerInfo;
 import com.tingfeng.webdav.client.bean.RemoteFileInfo;
 import com.tingfeng.webdav.client.bean.WebdavConfig;
@@ -13,39 +12,119 @@ import com.tingfeng.webdav.client.support.WebdavClientContext;
 import com.tingfeng.webdav.client.uil.AppUtil;
 import com.tingfeng.webdav.client.uil.DLNAUtil;
 import com.tingfeng.webdav.client.uil.IpUtil;
-import com.tingfeng.webdav.client.uil.JsUtil;
 import com.tingfeng.webdav.client.uil.PlayerLauncher;
 
 import org.fourthline.cling.model.meta.Device;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.stream.Collectors;
 
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.http.server.SimpleServer;
 
 public class ContentController {
+
+    /**
+     * 内容页 UI 回调，所有回调均在主线程执行（由 UiThreadCallback 统一保证）
+     */
+    public interface ContentCallback {
+        void onListReady(List<RemoteFileInfo> list);
+
+        void onListError(String error);
+
+        void onLoading(boolean loading);
+
+        void onPlayPreparing(String fileName);
+
+        void onPlayReady(String remoteUrl, String fileName, String localUrl);
+
+        void onDevicesChanged(List<String> deviceNames);
+
+        void onCastResult(boolean success);
+    }
+
+    /**
+     * 回调主线程分发器：所有回调统一经由 runOnUiThread 切到主线程执行，
+     * 从架构上杜绝跨线程 UI 操作（CalledFromWrongThreadException）
+     */
+    static class UiThreadCallback implements ContentCallback {
+        private final Activity activity;
+        private final ContentCallback delegate;
+
+        UiThreadCallback(Activity activity, ContentCallback delegate) {
+            this.activity = activity;
+            this.delegate = delegate;
+        }
+
+        @Override
+        public void onListReady(List<RemoteFileInfo> list) {
+            activity.runOnUiThread(() -> delegate.onListReady(list));
+        }
+
+        @Override
+        public void onListError(String error) {
+            activity.runOnUiThread(() -> delegate.onListError(error));
+        }
+
+        @Override
+        public void onLoading(boolean loading) {
+            activity.runOnUiThread(() -> delegate.onLoading(loading));
+        }
+
+        @Override
+        public void onPlayPreparing(String fileName) {
+            activity.runOnUiThread(() -> delegate.onPlayPreparing(fileName));
+        }
+
+        @Override
+        public void onPlayReady(String remoteUrl, String fileName, String localUrl) {
+            activity.runOnUiThread(() -> delegate.onPlayReady(remoteUrl, fileName, localUrl));
+        }
+
+        @Override
+        public void onDevicesChanged(List<String> deviceNames) {
+            activity.runOnUiThread(() -> delegate.onDevicesChanged(deviceNames));
+        }
+
+        @Override
+        public void onCastResult(boolean success) {
+            activity.runOnUiThread(() -> delegate.onCastResult(success));
+        }
+    }
+
+    private static final long DEVICE_REFRESH_INTERVAL = 2000L;
+
     private static ContentController INSTANCE;
     private WebdavClientContext webdavClientContext;
     private Activity activity;
-    private WebView webView;
-    private static volatile SimpleServer simpleServer;
+    private UiThreadCallback uiCallback;
+    private SimpleServer simpleServer;
+    private final Handler deviceRefreshHandler = new Handler(Looper.getMainLooper());
+    private final Runnable deviceRefreshTask = new Runnable() {
+        @Override
+        public void run() {
+            // 显式节流：投屏期间不提交设备刷新（替代原事件池 DiscardPolicy 隐式丢弃）
+            if(!isCasting){
+                refreshDevices();
+            }
+            deviceRefreshHandler.postDelayed(this, DEVICE_REFRESH_INTERVAL);
+        }
+    };
+    /** 投屏进行中标志（显式节流 + 状态机） */
+    private volatile boolean isCasting = false;
+
     private ContentController(){
     }
 
-    public static ContentController getInstance(Activity activity, WebView webView){
+    public static ContentController getInstance(Activity activity, ContentCallback callback){
         if(INSTANCE == null){
-            INSTANCE  = new ContentController();
+            INSTANCE = new ContentController();
             INSTANCE.activity = activity;
-            INSTANCE.webView = webView;
         }
+        INSTANCE.uiCallback = new UiThreadCallback(activity, callback);
         return INSTANCE;
     }
 
@@ -55,16 +134,20 @@ public class ContentController {
     }
 
     /**
-     * 列出当前目录的数据
-     * @return
+     * 登录时校验账号密码：真实请求 WebDAV 服务验证凭据
+     * 轻量校验：不写缓存、不改路径，失败时抛出 IOException
      */
-    @JavascriptInterface
-    public void list() throws IOException {
-        this.activity.runOnUiThread((Runnable) () -> {
-            JsUtil.clearSearch(activity, this.webView, false);
-            AppUtil.executeInEventPool(() -> {
-                updateListView();
-            });
+    public void verifyLogin() throws IOException {
+        this.webdavClientContext.verifyLogin();
+    }
+
+    /**
+     * 列出当前目录的数据
+     */
+    public void list() {
+        uiCallback.onLoading(true);
+        AppUtil.executeInListPool(() -> {
+            updateListView();
         });
     }
 
@@ -74,58 +157,31 @@ public class ContentController {
             list = this.webdavClientContext.list();
         } catch (IOException e) {
             e.printStackTrace();
-            JsUtil.endLoading(activity, webView);
+            uiCallback.onListError(e.getMessage());
+            return;
         }
         if(null != list) {
-            List<RemoteFileInfo> finalList = list;
-            this.activity.runOnUiThread((Runnable) () -> {
-                // 只需要将第一种方法的loadUrl()换成下面该方法即可
-                webView.evaluateJavascript("javascript:renderContentData(" + JSON.toJSONString(finalList) + ")",
-                        value -> {
-                            //此处为 js 返回的结果
-                            //ToastUtils.toast(WebViewActivity.this, value);
-                            //这里返回 Android调用了JS的callJSReturnParams方法
-                        });
-            });
+            uiCallback.onListReady(list);
+        }else {
+            uiCallback.onLoading(false);
         }
     }
-
 
     private AtomicBoolean dialogMod = new AtomicBoolean(false);
 
-    private static String escapeJsString(String s) {
-        return s.replace("\\", "\\\\")
-                .replace("'", "\\'")
-                .replace("\n", "\\n")
-                .replace("\r", "\\r");
-    }
-
-    @JavascriptInterface
+    /**
+     * 打开播放弹窗：先进入 loading 态，后台获取 URL 并启动流媒体服务器
+     * @param relativePath
+     */
     public void showPlay(String relativePath){
         dialogMod.set(true);
         String fileName = FileUtil.getName(relativePath);
-
-        // 先清理旧弹框
-        activity.runOnUiThread(() ->
-            webView.evaluateJavascript("javascript:closePopup()", value -> {})
-        );
-
-        // Phase 1: 立即弹出 loading 弹框
-        activity.runOnUiThread(() -> {
-            String safeFileName = "'" + escapeJsString(fileName) + "'";
-            webView.evaluateJavascript("javascript:openPopupLoading(" + safeFileName + ")", value -> {});
-        });
-
-        // Phase 2: 后台获取 URL + 启动服务器
-        AppUtil.executeInEventPool(() -> {
+        uiCallback.onPlayPreparing(fileName);
+        AppUtil.executeInPlayPool(() -> {
             // 设置设备发现回调，弹窗打开后实时接收发现的设备
-            DLNAUtil.setDevicesConsumer(updatedDevices -> {
-                List<String> names = DLNAUtil.getDeviceNames(updatedDevices);
-                activity.runOnUiThread(() -> {
-                    String safeNames = JSON.toJSONString(names);
-                    webView.evaluateJavascript("javascript:renderDLNADevices(" + safeNames + ")", value -> {});
-                });
-            });
+            DLNAUtil.setDevicesConsumer(updatedDevices -> uiCallback.onDevicesChanged(DLNAUtil.getDeviceNames(updatedDevices)));
+            // 启动 2s 设备轮询（isCasting 显式节流）
+            startDeviceRefresh();
             String remoteUrl = "error";
             String localUrl = null;
             try {
@@ -143,7 +199,7 @@ public class ContentController {
                         IpUtil.getWifiIp(activity), relativePath);
                 if (serverInfo != null) {
                     localUrl = serverInfo.getUrl();
-                    // 将新 server 赋值给 static 变量，供 closePlay 正确关闭
+                    // 将新 server 赋值给实例字段，供 closePlay 正确关闭
                     simpleServer = serverInfo.getServer();
                 } else {
                     // 索引补偿：刷新索引后重试一次
@@ -170,75 +226,80 @@ public class ContentController {
                 String finalRemoteUrl = remoteUrl;
                 String finalLocalUrl = localUrl;
                 List<String> finalDeviceNames = DLNAUtil.getDeviceNames(DLNAUtil.getCurrentDevices(activity));
-                activity.runOnUiThread(() -> {
-                    String safeRemoteUrl = JSON.toJSONString(finalRemoteUrl);
-                    String safeDevices = JSON.toJSONString(finalDeviceNames);
-                    String safeFileName = "'" + escapeJsString(fileName) + "'";
-                    String safeLocalUrlStr = (finalLocalUrl != null && !finalLocalUrl.isEmpty())
-                            ? "'" + escapeJsString(finalLocalUrl) + "'" : "null";
-                    webView.evaluateJavascript("javascript:renderDLNADevices(" + safeDevices + ")", value -> {});
-                    webView.evaluateJavascript("javascript:openPopup(" + safeRemoteUrl + "," + safeFileName + "," + safeLocalUrlStr + ")", value -> {});
-                });
+                uiCallback.onDevicesChanged(finalDeviceNames);
+                uiCallback.onPlayReady(finalRemoteUrl, fileName, finalLocalUrl);
             }
         });
     }
 
-    @JavascriptInterface
+    /**
+     * 本地网络播放（保留接口，原 HTML 无对应按钮）
+     * @param url
+     * @param fileName
+     */
     public void playLocal(String url, String fileName) {
         this.activity.runOnUiThread(() -> {
-            // dialogMod 保持 true，确保 closePlay() 能正常关闭 HTTP 服务器
             PlayerLauncher.play(activity, url, fileName);
         });
     }
 
-    @JavascriptInterface
+    /**
+     * 投屏到指定设备（播放池串行，isCasting 显式节流设备轮询）
+     * @param deviceName
+     * @param url
+     * @param fileName
+     */
     public void pushToDevice(String deviceName, String url, String fileName){
-        this.activity.runOnUiThread(() -> {
-            AppUtil.executeInEventPool(() -> {
-                AtomicBoolean closed = new AtomicBoolean(false);
-                JsUtil.startLoading(activity, webView);
-                try{
-                    List<Device> currentDevices = DLNAUtil.getCurrentDevices(activity);
-                    Device device = DLNAUtil.findDeviceByName(currentDevices, deviceName);
-                    DLNAUtil.push(device, url, fileName, isOk -> {
-                        closed.set(true);
-                        DLNAUtil.stopSearch(activity, false);
-                        JsUtil.endLoading(activity, webView);
-                        activity.runOnUiThread(() ->
-                            webView.evaluateJavascript("javascript:onCastResult(" + isOk + ")", value -> {})
-                        );
-                    });
-                }catch (Exception e){
-                    e.printStackTrace();
-                    activity.runOnUiThread(() ->
-                        webView.evaluateJavascript("javascript:onCastResult(false)", value -> {})
-                    );
-                }finally {
-                    long star = System.currentTimeMillis();
-                    while ((System.currentTimeMillis() - star) < 10000 && !closed.get()){
-                        ThreadUtil.sleep(200);
-                    }
-                    if(!closed.get()) {
-                        JsUtil.endLoading(activity, webView);
-                    }
+        AppUtil.executeInPlayPool(() -> {
+            AtomicBoolean closed = new AtomicBoolean(false);
+            isCasting = true;
+            uiCallback.onLoading(true);
+            try{
+                List<Device> currentDevices = DLNAUtil.getCurrentDevices(activity);
+                Device device = DLNAUtil.findDeviceByName(currentDevices, deviceName);
+                DLNAUtil.push(device, url, fileName, isOk -> {
+                    closed.set(true);
+                    isCasting = false;
+                    DLNAUtil.stopSearch(activity, false);
+                    uiCallback.onLoading(false);
+                    uiCallback.onCastResult(isOk);
+                });
+            }catch (Exception e){
+                e.printStackTrace();
+                closed.set(true);
+                isCasting = false;
+                uiCallback.onLoading(false);
+                uiCallback.onCastResult(false);
+            }finally {
+                long star = System.currentTimeMillis();
+                while ((System.currentTimeMillis() - star) < 10000 && !closed.get()){
+                    ThreadUtil.sleep(200);
                 }
-            });
+                if(!closed.get()) {
+                    isCasting = false;
+                    uiCallback.onLoading(false);
+                }
+            }
         });
     }
 
-    @JavascriptInterface
     public void refreshDevices(){
-        AppUtil.executeInEventPool(() -> {
+        AppUtil.executeInPlayPool(() -> {
             List<Device> devices = DLNAUtil.getCurrentDevices(activity);
             List<String> deviceNames = DLNAUtil.getDeviceNames(devices);
-            activity.runOnUiThread(() -> {
-                String safeDevices = JSON.toJSONString(deviceNames);
-                webView.evaluateJavascript("javascript:renderDLNADevices(" + safeDevices + ")", value -> {});
-            });
+            uiCallback.onDevicesChanged(deviceNames);
         });
     }
 
-    @JavascriptInterface
+    private void startDeviceRefresh(){
+        deviceRefreshHandler.removeCallbacks(deviceRefreshTask);
+        deviceRefreshHandler.postDelayed(deviceRefreshTask, DEVICE_REFRESH_INTERVAL);
+    }
+
+    private void stopDeviceRefresh(){
+        deviceRefreshHandler.removeCallbacks(deviceRefreshTask);
+    }
+
     public void closePlay(){
         // dialogMod fence: 防止重复调用，避免快速点击时多次执行
         if (!dialogMod.getAndSet(false)) {
@@ -246,8 +307,10 @@ public class ContentController {
         }
         // 清理 consumer，避免泄漏
         DLNAUtil.setDevicesConsumer(null);
+        // 停止设备轮询
+        stopDeviceRefresh();
         // 异步后台停服，不阻塞 UI，不显示 loading
-        AppUtil.executeInEventPool(() -> {
+        AppUtil.executeInPlayPool(() -> {
             try{
                 if(simpleServer != null) {
                     simpleServer.getRawServer().stop(1);
@@ -261,55 +324,48 @@ public class ContentController {
     }
 
     /**
-     * 刷新数据
-     * 清理缓存,从源头重新读取数据
-     * @param relativePath
-     * @throws IOException
+     * 页面销毁兜底清理：停止设备轮询、清理设备回调、关闭流媒体服务器
+     * 不走 dialogMod fence，供 onDestroy 调用
      */
-    @JavascriptInterface
-    public void refresh(String relativePath) throws IOException {
-        if(relativePath == null) return;
-        this.activity.runOnUiThread((Runnable) () -> {
-            this.webdavClientContext.cleanCache(relativePath);
-            if(this.webdavClientContext.getCurrentPath().endsWith(relativePath)) {
-                try {
-                    list();
-                } catch (IOException e) {
-                    e.printStackTrace();
-                    webView.evaluateJavascript("javascript:endLoading()",value -> {});
+    public void cleanup(){
+        DLNAUtil.setDevicesConsumer(null);
+        stopDeviceRefresh();
+        AppUtil.executeInPlayPool(() -> {
+            try{
+                if(simpleServer != null) {
+                    simpleServer.getRawServer().stop(1);
+                    simpleServer = null;
                 }
-            }else{
-                webView.evaluateJavascript("javascript:endLoading()",value -> {});
+            } catch (Exception e) {
+                Log.e("cleanup", "stop server error", e);
+                simpleServer = null;
             }
         });
     }
 
     /**
-     * 设置选中的目录
+     * 刷新数据
+     * 清理缓存,从源头重新读取数据（列表池串行：先清缓存再拉取）
+     * @param relativePath
+     */
+    public void refresh(String relativePath) {
+        if(relativePath == null) return;
+        AppUtil.executeInListPool(() -> this.webdavClientContext.cleanCache(relativePath));
+        list();
+    }
+
+    /**
+     * 设置选中的目录（列表池串行，保证路径状态机顺序）
      * @param relativePath
      * @param isDir
      */
-    @JavascriptInterface
     public void setCurrentPath(String relativePath,boolean isDir) {
-        this.activity.runOnUiThread((Runnable) () -> {
+        AppUtil.executeInListPool(() -> {
             this.webdavClientContext.setCurrentPath(relativePath, isDir);
             if(isDir) {
-                try {
-                    list();
-                } catch (IOException e) {
-                    e.printStackTrace();
-                    webView.evaluateJavascript("javascript:endLoading()",value -> {});
-                }
-            }else {
-                webView.evaluateJavascript("javascript:endLoading()",value -> {});
+                list();
             }
         });
-    }
-
-    private static long lastSearchInputChangeMills = System.currentTimeMillis();
-
-    @JavascriptInterface
-    public void onSearchInputChange(String searchKey){
     }
 
     public boolean isRootPath(){
@@ -321,10 +377,8 @@ public class ContentController {
     }
 
     public void listParent() {
-        JsUtil.clearSearch(activity, this.webView, false);
         String currentPath = this.webdavClientContext.getCurrentPath();
         String parentPath = this.webdavClientContext.getParentPath(currentPath);
-        JsUtil.startLoading(activity, this.webView);
         setCurrentPath(parentPath,true);
     }
 }

@@ -4,18 +4,18 @@
 
 ## 项目定位于拓扑
 
-**听风云盘** — 单模块 Android 应用，WebDAV 客户端 + DLNA 投屏 + 本地播放。
+**听风云盘** — 单模块 Android 应用，WebDAV 客户端 + DLNA 投屏 + 本地播放。UI 已完全原生化（原生 View，无 WebView）。
 
 ```
 ┌─────────────────────────────────────────────────┐
 │  Android Application (com.tingfeng.webdav)      │
 │  ┌───────────────────────────────────────────┐  │
-│  │  WebView UI (assets/page/)                │  │
-│  │  Zepto.js + FrozenUI CSS                  │  │
-│  │  index.html → 登录配置                     │  │
-│  │  content.html → 文件浏览/播放/投屏           │  │
+│  │  Native UI Layer                          │  │
+│  │  MainActivity（登录表单/内容页/播放Dialog）  │  │
+│  │  登录: activity_main.xml                  │  │
+│  │  内容: activity_content.xml + RecyclerView│  │
 │  └──────────────┬────────────────────────────┘  │
-│                 │ @JavascriptInterface           │
+│                 │ ContentCallback 回调驱动 UI    │
 │  ┌──────────────▼────────────────────────────┐  │
 │  │  Controller Layer                         │  │
 │  │  MainActivity · ContentController         │  │
@@ -51,10 +51,10 @@ com.tingfeng.webdav.client
 
 | 包 | 职责 | 关键类 |
 |----|------|--------|
-| `controller` | 界面层，WebView JS Bridge | MainActivity, ContentController |
+| `controller` | 界面层 + 业务控制 | MainActivity（原生 UI：登录/内容/弹窗）, ContentController（列表/播放/投屏业务，ContentCallback 驱动 UI） |
 | `bean` | 数据传输对象 | WebdavConfig, RemoteFileInfo, StreamInfo, HttpServerInfo, StreamReadParam |
 | `support` | 业务逻辑/基础设施 | WebdavClientContext(WebDAV核心), MyAndroidUpnpServiceImpl(DLNA Service), AsyncTaskExecutor, HttpAsyncTask, DLNASAXParser, UDPBroadcast, UDPMulticast |
-| `uil` | 工具类 | HttpServer(嵌入Jetty), OKHttpUtil, ConfigUtil(AES加密), DLNAUtil, PlayerLauncher, IpUtil, JsUtil, MimeType, AppUtil(线程池), PermissionUtil, ContentTypeUtil |
+| `uil` | 工具类 | HttpServer(嵌入Jetty), OKHttpUtil, ConfigUtil(AES加密), DLNAUtil, PlayerLauncher, IpUtil, MimeType, AppUtil(线程池), PermissionUtil, ContentTypeUtil |
 | `cache` | 文件缓存 | FileCache(JSON持久化), StreamCacheProxy(流缓存) |
 | `constant` | 常量/枚举 | CloudProvider, WebdavConstant, EhCacheKey |
 | `converter` | 转换器 | RemoteFileInfoConverter |
@@ -66,7 +66,7 @@ com.tingfeng.webdav.client
 | 语言 | Java | 8 (1.8) |
 | 构建 | Gradle + Android Gradle Plugin | 8.7 / 8.5.2 |
 | Android SDK | compileSdk / minSdk / targetSdk | 36 / 24 / 36 |
-| UI 框架 | WebView + Zepto.js + FrozenUI CSS 2.0.0 | — |
+| UI | 原生 View（无 WebView）+ AndroidX RecyclerView(1.1.0) | — |
 | WebDAV | Sardine-Android (OkHttp) | 0.8 |
 | 视频播放 | 外部 VLC App | — |
 | DLNA/UPnP | Cling | 2.1.2 |
@@ -79,7 +79,8 @@ com.tingfeng.webdav.client
 
 ## 技术选型要点（代码推理）
 
-- **WebView 作为 UI 层**：整个应用界面由 HTML/JS 渲染，Java 层通过 `@JavascriptInterface` 暴露 API
+- **原生 View 作为 UI 层**：登录表单/文件列表(RecyclerView+DiffUtil)/播放弹窗(Dialog) 均为原生视图，Java 层通过 `ContentCallback` 接口直接回调驱动 UI（无 JSON 序列化、无 JS 桥）
 - **嵌入式 Jetty 用于本地流媒体代理**：启动 8888 端口，将远程 WebDAV 文件流通过 Range 分片代理到本地网络，供外部播放器/DLNA 使用
 - **AES 加密存储配置**：WebDAV 账号密码通过 AES 加密写入 `config.properties`
 - **自实现缓存**：FileCache 用 JSON 文件 + hash 分桶实现持久化 KV 缓存；StreamCacheProxy 实现分块流缓存，支持 LRU 淘汰和 MD5 校验
+- **设备轮询节流**：DLNA 设备 2s 轮询提交单线程事件池，投屏期间事件被 DiscardPolicy 丢弃（隐式暂停），与投屏状态机配合

@@ -11,8 +11,9 @@ import com.tingfeng.webdav.client.bean.HttpServerInfo;
 import com.tingfeng.webdav.client.bean.RemoteFileInfo;
 import com.tingfeng.webdav.client.bean.StreamInfo;
 import com.tingfeng.webdav.client.bean.WebdavConfig;
+import com.tingfeng.webdav.client.cache.BlockCacheStreamSource;
 import com.tingfeng.webdav.client.cache.FileCache;
-import com.tingfeng.webdav.client.cache.StreamCacheProxy;
+import com.tingfeng.webdav.client.cache.StreamSource;
 import com.tingfeng.webdav.client.converter.RemoteFileInfoConverter;
 import com.tingfeng.webdav.client.uil.HttpServer;
 import com.tingfeng.webdav.client.uil.OKHttpUtil;
@@ -23,6 +24,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -46,6 +49,7 @@ import okhttp3.ResponseBody;
 
 
 public class WebdavClientContext {
+    private static final String TAG = "WebdavClientContext";
     private String baseUrl;
     private String rootPath ;
     private String currentPath;
@@ -56,6 +60,8 @@ public class WebdavClientContext {
     private Map<Integer,RemoteFileInfo> indexToResMap ;
     private FileCache fileCache;
     private static Sardine sardine;
+    /** 当前播放的流数据源（StreamSource）：startServer 保存引用，closeStreamProxy 关闭（close 链路入口） */
+    private StreamSource currentCacheProxy;
 
     public WebdavClientContext(WebdavConfig webdavConfig,String dir){
         globleWebdavConfig = webdavConfig;
@@ -127,14 +133,16 @@ public class WebdavClientContext {
             List<DavResource> davResources = this.getSardine().list(encodeUrl);
             for (int i = 0; i < davResources.size(); i++) {
                 RemoteFileInfo remoteFileInfo = RemoteFileInfoConverter.from(davResources.get(i));
-                remoteFileInfo.setIndexInParent(i);
                 remoteFileInfo.setFileCacheTime(date);
                 list.add(remoteFileInfo);
             }
+            // 统一按创建时间排序（早→晚，无时间排最后），服务端 PROPFIND 返回顺序不稳定
+            sortByCreated(list);
             fileCache.put(this.currentPath, list);
         }
         indexToResMap.clear();
         for (int i = 0; i < list.size(); i++) {
+            list.get(i).setIndexInParent(i);
             indexToResMap.put(i, list.get(i));
         }
         if(CollectionUtil.isEmpty(list)){
@@ -144,6 +152,15 @@ public class WebdavClientContext {
              }
         }
         return list;
+    }
+
+    /**
+     * 按创建时间排序（升序，null 排最后）
+     * @param list
+     */
+    private void sortByCreated(List<RemoteFileInfo> list){
+        list.sort(Comparator.comparing(RemoteFileInfo::getCreated,
+                Comparator.nullsLast(Comparator.naturalOrder())));
     }
 
     /**
@@ -157,6 +174,16 @@ public class WebdavClientContext {
             List<String> keys = list.stream().map(RemoteFileInfo::getRelativePath).collect(Collectors.toList());
             this.fileCache.remove(keys);
         }
+    }
+
+    /**
+     * 删除指定路径的目录列表缓存（key = path 本身）
+     * refresh 时使用，确保下次 list() 重新从网络拉取
+     * @param path 目录路径（与 list() 的 currentPath key 一致）
+     */
+    public synchronized void cleanListCache(String path){
+        if(path == null) return;
+        this.fileCache.remove(Collections.singletonList(path));
     }
 
     public boolean isAvailableIndex(Integer index){
@@ -256,9 +283,40 @@ public class WebdavClientContext {
         if (remoteFileInfo == null) return null;
         String fileId = SecureUtil.md5(relativePath);
         String streamUrl = toStanderUrl(this.rootPath + remoteFileInfo.getRelativePath());
-        StreamCacheProxy cacheProxy = new StreamCacheProxy(cacheDir, fileId, streamUrl,
+        // 组装门面：StreamSource 契约（缓存索引/限流/清理/网络段/落盘/续传全部内部化）
+        BlockCacheStreamSource source = new BlockCacheStreamSource(cacheDir, fileId, streamUrl,
                 globleWebdavConfig.getUserName(), globleWebdavConfig.getPassword());
-        return HttpServer.startCachedServer(ip, fileId, null, cacheProxy, remoteFileInfo.getDisplayName());
+        // 切换播放：先关闭旧实例（释放引用计数），再保存新实例引用
+        if (currentCacheProxy != null) currentCacheProxy.close();
+        currentCacheProxy = source;
+        // 预探测文件总大小：HEAD→Range 两级探测提前完成，
+        // 首次浏览器请求时 totalLength 已知（206 而非全量降级），解决首次播放报错
+        long probeStart = System.currentTimeMillis();
+        boolean probed = source.ensureTotalLength();
+        Log.i("startServer", "预探测(HEAD→Range) totalLength=" + source.getTotalLength()
+                + ", 耗时=" + (System.currentTimeMillis() - probeStart) + "ms"
+                + (probed ? "" : " (失败,浏览器请求时将再次探测)"));
+        return HttpServer.startCachedServer(ip, fileId, null, source, remoteFileInfo.getDisplayName());
+    }
+
+    /**
+     * 关闭当前流数据源（close 链路：closePlay/cleanup → closeStreamProxy；
+     * 保留旧方法名内部转发，ContentController 零改动）。
+     * <p>
+     * 幂等：currentCacheProxy 为 null 时直接返回；关闭后置空引用。
+     * close() 内部释放 Cleaner 引用计数（最后一次释放时清理任务自动停止）+ 活跃目录注销。
+     */
+    public void closeStreamProxy() {
+        if (currentCacheProxy != null) {
+            try {
+                currentCacheProxy.close();
+            } catch (IOException e) {
+                // StreamSource extends Closeable，close() 声明 IOException；此处内部消化
+                // 保持方法签名不变（ContentController 零改动约束）
+                Log.w(TAG, "关闭流数据源异常", e);
+            }
+            currentCacheProxy = null;
+        }
     }
 
     public static String toStanderUrl(String url){

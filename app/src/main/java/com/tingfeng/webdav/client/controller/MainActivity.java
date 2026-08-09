@@ -46,6 +46,7 @@ import com.tingfeng.webdav.client.uil.AppUtil;
 import com.tingfeng.webdav.client.uil.ConfigUtil;
 import com.tingfeng.webdav.client.uil.DLNAUtil;
 import com.tingfeng.webdav.client.uil.PermissionUtil;
+import com.tingfeng.webdav.client.uil.PlayerLauncher;
 
 import com.thegrizzlylabs.sardineandroid.impl.SardineException;
 
@@ -535,16 +536,11 @@ public class MainActivity extends Activity implements ContentController.ContentC
             deviceRecyclerView.setLayoutManager(gridLayoutManager);
             deviceRecyclerView.setAdapter(deviceAdapter);
             copyUrlBtn.setOnClickListener(v -> copyLocalUrl());
-            // 对齐 HTML target="_blank"：点击链接用系统浏览器打开
+            // 按文件扩展名选择对应类型 App 打开（mp3→音频、mp4/mkv→视频、txt→文本等）
             localNetUrl.setOnClickListener(v -> {
                 String url = localNetUrl.getText().toString();
                 if(!url.isEmpty()){
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                        Toast.makeText(this, "无法打开该地址", Toast.LENGTH_LONG).show();
-                    }
+                    PlayerLauncher.playByType(this, url, currentPlayFileName);
                 }
             });
             playDialog.findViewById(R.id.dialogCloseBtn).setOnClickListener(v -> closePlayDialog());

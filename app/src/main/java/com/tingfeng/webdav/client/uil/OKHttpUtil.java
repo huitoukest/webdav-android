@@ -1,5 +1,7 @@
 package com.tingfeng.webdav.client.uil;
 
+import android.util.Log;
+
 import com.thegrizzlylabs.sardineandroid.impl.SardineException;
 import com.thegrizzlylabs.sardineandroid.impl.handler.InputStreamResponseHandler;
 import com.thegrizzlylabs.sardineandroid.util.SardineUtil;
@@ -20,7 +22,7 @@ import okhttp3.Response;
 
 public class OKHttpUtil {
     private static OkHttpClient okHttpClient;
-    private static ConnectionPool HTTP_POOL = new ConnectionPool(5, 5, TimeUnit.SECONDS);
+    private static ConnectionPool HTTP_POOL = new ConnectionPool(8, 60, TimeUnit.SECONDS);
 
     public static OkHttpClient getClient(String username,String password){
         if(okHttpClient == null){
@@ -109,9 +111,13 @@ public class OKHttpUtil {
                 .header("Range", rangeValue)
                 .build();
 
+        long requestStart = System.currentTimeMillis();
         Response response = client.newCall(request).execute();
+        long costMills = System.currentTimeMillis() - requestStart;
 
         int code = response.code();
+        Log.d("OKHttpUtil", "Range 请求 url=" + url + " range=" + rangeValue
+                + " code=" + code + " 耗时=" + costMills + "ms");
 
         if (code == 416) {
             response.close();
@@ -179,12 +185,18 @@ public class OKHttpUtil {
                     .url(url)
                     .head()
                     .build();
+            long requestStart = System.currentTimeMillis();
             Response response = client.newCall(request).execute();
+            long costMills = System.currentTimeMillis() - requestStart;
             if (!response.isSuccessful()) {
+                Log.d("OKHttpUtil", "HEAD 请求失败 url=" + url + " code=" + response.code()
+                        + " 耗时=" + costMills + "ms");
                 response.close();
                 return -1;
             }
             long length = response.body().contentLength();
+            Log.d("OKHttpUtil", "HEAD 请求 url=" + url + " contentLength=" + length
+                    + " 耗时=" + costMills + "ms");
             response.close();
             return length > 0 ? length : -1;
         } catch (Exception e) {

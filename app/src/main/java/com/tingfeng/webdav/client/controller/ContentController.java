@@ -182,10 +182,13 @@ public class ContentController {
             DLNAUtil.setDevicesConsumer(updatedDevices -> uiCallback.onDevicesChanged(DLNAUtil.getDeviceNames(updatedDevices)));
             // 启动 2s 设备轮询（isCasting 显式节流）
             startDeviceRefresh();
+            long playStart = System.currentTimeMillis();
             String remoteUrl = "error";
             String localUrl = null;
             try {
+                long stageStart = System.currentTimeMillis();
                 remoteUrl = this.webdavClientContext.getPlayUrl(relativePath);
+                Log.i("showPlay", "getPlayUrl 耗时=" + (System.currentTimeMillis() - stageStart) + "ms");
                 DLNAUtil.getCurrentDevices(activity);
                 // 关闭旧 server，释放端口，防止端口冲突
                 if (simpleServer != null) {
@@ -195,8 +198,11 @@ public class ContentController {
                     }
                     simpleServer = null;
                 }
+                stageStart = System.currentTimeMillis();
                 HttpServerInfo<SimpleServer> serverInfo = this.webdavClientContext.startServer(
                         IpUtil.getWifiIp(activity), relativePath);
+                Log.i("showPlay", "startServer 耗时=" + (System.currentTimeMillis() - stageStart) + "ms"
+                        + (serverInfo != null ? ", url=" + serverInfo.getUrl() : ", 返回 null 需索引补偿"));
                 if (serverInfo != null) {
                     localUrl = serverInfo.getUrl();
                     // 将新 server 赋值给实例字段，供 closePlay 正确关闭
@@ -204,8 +210,11 @@ public class ContentController {
                 } else {
                     // 索引补偿：刷新索引后重试一次
                     this.webdavClientContext.refreshIndex(relativePath);
+                    stageStart = System.currentTimeMillis();
                     HttpServerInfo<SimpleServer> retryInfo = this.webdavClientContext.startServer(
                             IpUtil.getWifiIp(activity), relativePath);
+                    Log.i("showPlay", "索引补偿后 startServer 耗时=" + (System.currentTimeMillis() - stageStart) + "ms"
+                            + (retryInfo != null ? ", url=" + retryInfo.getUrl() : ", 仍失败"));
                     if (retryInfo != null) {
                         localUrl = retryInfo.getUrl();
                         simpleServer = retryInfo.getServer();
@@ -226,6 +235,9 @@ public class ContentController {
                 String finalRemoteUrl = remoteUrl;
                 String finalLocalUrl = localUrl;
                 List<String> finalDeviceNames = DLNAUtil.getDeviceNames(DLNAUtil.getCurrentDevices(activity));
+                Log.i("showPlay", "弹窗就绪, 总耗时=" + (System.currentTimeMillis() - playStart)
+                        + "ms, remoteUrl=" + finalRemoteUrl + ", localUrl=" + finalLocalUrl
+                        + ", 设备数=" + finalDeviceNames.size());
                 uiCallback.onDevicesChanged(finalDeviceNames);
                 uiCallback.onPlayReady(finalRemoteUrl, fileName, finalLocalUrl);
             }
@@ -320,6 +332,10 @@ public class ContentController {
                 Log.e("closePlay", "stop server error", e);
                 simpleServer = null;
             }
+            // close 链路：server 停止后关闭当前流缓存代理（释放 CacheCleanupTask 引用计数）
+            if (webdavClientContext != null) {
+                webdavClientContext.closeStreamProxy();
+            }
         });
     }
 
@@ -340,18 +356,27 @@ public class ContentController {
                 Log.e("cleanup", "stop server error", e);
                 simpleServer = null;
             }
+            // close 链路兜底：关闭当前流缓存代理（释放 CacheCleanupTask 引用计数）
+            if (webdavClientContext != null) {
+                webdavClientContext.closeStreamProxy();
+            }
         });
     }
 
     /**
-     * 刷新数据
-     * 清理缓存,从源头重新读取数据（列表池串行：先清缓存再拉取）
+     * 刷新数据：强制重新拉取当前列表（清理缓存后从源头重读）
+     * 目标目录缓存同步清理，下次进入该目录也是新数据
      * @param relativePath
      */
     public void refresh(String relativePath) {
         if(relativePath == null) return;
-        AppUtil.executeInListPool(() -> this.webdavClientContext.cleanCache(relativePath));
-        list();
+        uiCallback.onLoading(true);
+        AppUtil.executeInListPool(() -> {
+            webdavClientContext.cleanListCache(relativePath);
+            webdavClientContext.cleanCache(relativePath);
+            webdavClientContext.cleanListCache(webdavClientContext.getCurrentPath());
+            updateListView();
+        });
     }
 
     /**

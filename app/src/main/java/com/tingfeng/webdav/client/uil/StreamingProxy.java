@@ -55,6 +55,11 @@ public class StreamingProxy {
                        HttpServerRequest req, HttpServerResponse resp) throws IOException {
         String range = (rangeHeader == null || rangeHeader.isEmpty())
                 ? req.getHeaders().getFirst("Range") : rangeHeader;
+        // HEAD 探测：仅回响应头，绝不打开/写出 body（总长交数据源内部探测）
+        if (req != null && "HEAD".equalsIgnoreCase(req.getMethod())) {
+            handleHead(source, fileName, resp);
+            return;
+        }
         RangeSpec spec = RangeSpec.parse(range);
         Log.i(TAG, "handle: range='" + range + "' → " + spec);
         if (spec == null) {
@@ -77,6 +82,25 @@ public class StreamingProxy {
                 break;
             default:
                 send416(resp, source.getTotalLength());
+        }
+    }
+
+    /**
+     * HEAD 探测：仅回响应头，不打开/写出 body（JDK HttpServer 对 HEAD 强制无 body）。
+     * 最佳努力触发总长探测，成功时带上 Content-Length；失败也不抛异常。
+     */
+    private void handleHead(StreamSource source, String fileName, HttpServerResponse resp) {
+        try {
+            long total = ensureTotal(source);
+            resp.setHeader("Accept-Ranges", "bytes");
+            resp.setContentType(MimeType.getTypeByPath(fileName, ContentType.OCTET_STREAM.toString()));
+            if (total > 0) {
+                resp.setHeader("Content-Length", String.valueOf(total));
+            }
+            // JDK HttpServer：HEAD 请求传 -1 表示无 body，不写任何响应体
+            resp.getHttpExchange().sendResponseHeaders(200, -1);
+        } catch (IOException e) {
+            Log.w(TAG, "HEAD 响应头发送失败: " + e.getMessage());
         }
     }
 
@@ -118,6 +142,13 @@ public class StreamingProxy {
     private void handleClosed(StreamSource source, long start, long end, String fileName,
                               HttpServerResponse resp) {
         long total = ensureTotal(source);
+        if (total <= 0 && end == Long.MAX_VALUE) {
+            // 总长未知且 end 取 long 上限：无法计算 Content-Length（end+1 溢出），
+            // 与 OPEN 分支一致降级 200 chunked 全量流（避免发送巨大/负长度头）
+            Log.w(TAG, "CLOSED end=Long.MAX_VALUE 且 total 未知，降级 200 chunked 全量流");
+            handleNone(source, fileName, resp);
+            return;
+        }
         if (total > 0) {
             if (start >= total) {
                 Log.i(TAG, "416 守卫: start=" + start + " >= total=" + total);
@@ -127,6 +158,11 @@ public class StreamingProxy {
             end = Math.min(end, total - 1);
         }
         long contentLength = end - start + 1;
+        if (contentLength <= 0) {
+            // long 溢出（total 未知且 end=Long.MAX_VALUE 等）：不可表示的长度非法 → 416
+            send416(resp, total);
+            return;
+        }
         String contentRange = total > 0
                 ? "bytes " + start + "-" + end + "/" + total
                 : "bytes " + start + "-" + end + "/*";
@@ -151,28 +187,20 @@ public class StreamingProxy {
     }
 
     /**
-     * 确保 total 已知：未知时通过 source.open(0, 0) 触发实现方内部探测
-     * （HEAD → Range: bytes=0-0），探测流立即关闭（仅触发探测副作用，不消费数据）。
+     * 确保 total 已知：未知时直接触发实现方内部探测（HEAD → Range: bytes=0-0）。
+     * 不再通过 open(0, 0) 假打开触发——探测是数据源内部职责，幂等且失败不抛异常。
      */
     private long ensureTotal(StreamSource source) {
         long total = source.getTotalLength();
         if (total > 0) {
             return total;
         }
-        Log.i(TAG, "total 未知，触发 source 内部探测（open(0, 0)）");
-        InputStream probe = null;
         try {
-            probe = source.open(0, 0L);
-        } catch (Exception e) {
-            Log.w(TAG, "探测流打开失败: " + e.getMessage());
-        } finally {
-            if (probe != null) {
-                try {
-                    probe.close();
-                } catch (Exception ignored) {
-                    // 探测流关闭失败无影响
-                }
+            if (source.ensureTotalLength()) {
+                return source.getTotalLength();
             }
+        } catch (Exception e) {
+            Log.w(TAG, "触发总长探测异常: " + e.getMessage());
         }
         return source.getTotalLength();
     }
@@ -212,18 +240,31 @@ public class StreamingProxy {
             bodyOut.flush();
         } catch (Exception e) {
             if (!headersSent) {
-                // 数据源打开失败（响应头未发）→ 500 快速失败
+                // 响应头未发：416 优先返回 Range Not Satisfiable；被新请求抢占/客户端断开静默收尾；其余 500
                 // 注意：不得调用 source.cancel()——会话级取消会误杀同会话并发 seek 请求
                 // （SS-5 根因修复）；本次请求的上游流由 try-with-resources close 链关闭
-                Log.e(TAG, "数据源打开失败(500): " + e.getMessage(), e);
-                safeSendError(resp, 500);
+                if (e instanceof RangeNotSatisfiableException) {
+                    send416(resp, source.getTotalLength());
+                } else if (isClientDisconnect(e)) {
+                    Log.w(TAG, "请求在响应头发送前被取消/客户端断开: " + e.getMessage());
+                } else {
+                    Log.e(TAG, "数据源打开失败(500): " + e.getMessage(), e);
+                    safeSendError(resp, 500);
+                }
             } else if (isClientDisconnect(e)) {
                 // 客户端断开（seek/退出正常播放行为）：仅记录日志，本次请求流由
-                // try-with-resources close 链取消（SegmentReader.close → NetworkSegmentStream.close），
+                // try-with-resources close 链关闭（取消本次请求在途 OkHttp Call）
                 // 不得调用 source.cancel()（会话级取消误杀并发请求是第三次快进卡死根因，SS-5）
                 Log.w(TAG, "客户端断开连接（正常播放行为），请求流由 close 链关闭");
             } else {
                 Log.e(TAG, "响应体输出失败: " + e.getMessage(), e);
+                // 响应头已发出但数据不足：主动 abort exchange，让客户端立即感知截断，
+                // 而不是等待永远补齐不了的 Content-Length 字节（一直挂起）
+                try {
+                    resp.getHttpExchange().close();
+                } catch (Exception ignored) {
+                    // 关闭失败无需处理
+                }
             }
         }
     }
@@ -253,6 +294,14 @@ public class StreamingProxy {
         if (e instanceof UpstreamStreamException) {
             return false;
         }
+        if (e instanceof java.nio.channels.ClosedChannelException) {
+            // 抢占关闭旧 SocketChannel 或客户端断开：正常取消，不当上游错误刷栈
+            return true;
+        }
+        if (e instanceof java.nio.channels.AsynchronousCloseException) {
+            // 抢占时 interrupt 流线程关闭 SocketChannel 写（ClosedByInterruptException 等）属正常取消
+            return true;
+        }
         if (e instanceof SocketException) {
             return true;
         }
@@ -264,7 +313,9 @@ public class StreamingProxy {
                         || lowerMsg.contains("reset")
                         || lowerMsg.contains("socket closed")
                         || lowerMsg.contains("connection reset")
-                        || lowerMsg.contains("stream closed");
+                        || lowerMsg.contains("stream closed")
+                        || lowerMsg.contains("取消")
+                        || lowerMsg.contains("cancel");
             }
         }
         if (e instanceof IORuntimeException && e.getCause() != null) {

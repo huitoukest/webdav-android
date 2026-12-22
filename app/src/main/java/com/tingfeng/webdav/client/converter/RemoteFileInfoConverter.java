@@ -13,6 +13,8 @@ public class RemoteFileInfoConverter {
         info.setDisplayName(davResource.getDisplayName());
         info.setStatusCode(davResource.getStatusCode());
         info.setCreated(davResource.getCreation());
+        info.setModified(davResource.getModified());
+        info.setEtag(davResource.getEtag());
         info.setDir(davResource.isDirectory() || ContentTypeUtil.isDirectory(davResource.getContentType()));
         return info;
     }

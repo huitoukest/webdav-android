@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- 播放期间保持本地流媒体代理进程活跃（防止外部播放器前台时后台进程被系统冻结） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
     <application
         android:allowBackup="true"
@@ -29,5 +33,9 @@
             </intent-filter>
         </activity>
         <service android:name="com.tingfeng.webdav.client.support.MyAndroidUpnpServiceImpl"/>
+        <service
+            android:name="com.tingfeng.webdav.client.support.PlaybackProxyService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>

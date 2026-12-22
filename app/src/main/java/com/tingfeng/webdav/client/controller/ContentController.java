@@ -8,6 +8,7 @@ import android.util.Log;
 import com.tingfeng.webdav.client.bean.HttpServerInfo;
 import com.tingfeng.webdav.client.bean.RemoteFileInfo;
 import com.tingfeng.webdav.client.bean.WebdavConfig;
+import com.tingfeng.webdav.client.support.PlaybackProxyService;
 import com.tingfeng.webdav.client.support.WebdavClientContext;
 import com.tingfeng.webdav.client.uil.AppUtil;
 import com.tingfeng.webdav.client.uil.DLNAUtil;
@@ -198,6 +199,8 @@ public class ContentController {
                     }
                     simpleServer = null;
                 }
+                // 旧播放会话的前台服务先停掉，新 server 就绪后再重新启动
+                PlaybackProxyService.stop(activity);
                 stageStart = System.currentTimeMillis();
                 HttpServerInfo<SimpleServer> serverInfo = this.webdavClientContext.startServer(
                         IpUtil.getWifiIp(activity), relativePath);
@@ -234,6 +237,10 @@ public class ContentController {
             } finally {
                 String finalRemoteUrl = remoteUrl;
                 String finalLocalUrl = localUrl;
+                if (finalLocalUrl != null) {
+                    // 本地代理已就绪：启动 mediaPlayback 前台服务，避免外部播放器前台时本进程被冻结
+                    PlaybackProxyService.start(activity, fileName);
+                }
                 List<String> finalDeviceNames = DLNAUtil.getDeviceNames(DLNAUtil.getCurrentDevices(activity));
                 Log.i("showPlay", "弹窗就绪, 总耗时=" + (System.currentTimeMillis() - playStart)
                         + "ms, remoteUrl=" + finalRemoteUrl + ", localUrl=" + finalLocalUrl
@@ -323,6 +330,7 @@ public class ContentController {
         stopDeviceRefresh();
         // 异步后台停服，不阻塞 UI，不显示 loading
         AppUtil.executeInPlayPool(() -> {
+            PlaybackProxyService.stop(activity);
             try{
                 if(simpleServer != null) {
                     simpleServer.getRawServer().stop(1);
@@ -347,6 +355,7 @@ public class ContentController {
         DLNAUtil.setDevicesConsumer(null);
         stopDeviceRefresh();
         AppUtil.executeInPlayPool(() -> {
+            PlaybackProxyService.stop(activity);
             try{
                 if(simpleServer != null) {
                     simpleServer.getRawServer().stop(1);

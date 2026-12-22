@@ -21,26 +21,42 @@ import okhttp3.Request;
 import okhttp3.Response;
 
 public class OKHttpUtil {
-    private static OkHttpClient okHttpClient;
+    /** 不可变客户端持有者：client/key 成对发布，避免无锁快路径读到错配的凭证/客户端 */
+    private static final class ClientHolder {
+        final OkHttpClient client;
+        final String key;
+
+        ClientHolder(OkHttpClient client, String key) {
+            this.client = client;
+            this.key = key;
+        }
+    }
+
+    private static volatile ClientHolder clientHolder;
     private static ConnectionPool HTTP_POOL = new ConnectionPool(8, 60, TimeUnit.SECONDS);
 
     public static OkHttpClient getClient(String username,String password){
-        if(okHttpClient == null){
-            synchronized (OKHttpUtil.class) {
-                if(okHttpClient == null){
-                    OkHttpClient.Builder builder = new OkHttpClient.Builder()
-                            .connectionPool(HTTP_POOL)
-                            .connectTimeout(15, TimeUnit.SECONDS)
-                            .readTimeout(30, TimeUnit.SECONDS)
-                            .writeTimeout(30, TimeUnit.SECONDS)
-                            .retryOnConnectionFailure(true)
-                            ;
-                    builder.addInterceptor(new AuthenticationInterceptor(username, password));
-                    okHttpClient = builder.build();
-                }
-            }
+        String key = username + "\u0000" + password;
+        ClientHolder holder = clientHolder;
+        if (holder != null && key.equals(holder.key)) {
+            return holder.client;
         }
-        return okHttpClient;
+        synchronized (OKHttpUtil.class) {
+            holder = clientHolder;
+            if (holder == null || !key.equals(holder.key)) {
+                OkHttpClient.Builder builder = new OkHttpClient.Builder()
+                        .connectionPool(HTTP_POOL)
+                        .connectTimeout(15, TimeUnit.SECONDS)
+                        .readTimeout(30, TimeUnit.SECONDS)
+                        .writeTimeout(30, TimeUnit.SECONDS)
+                        .retryOnConnectionFailure(true)
+                        ;
+                builder.addInterceptor(new AuthenticationInterceptor(username, password));
+                holder = new ClientHolder(builder.build(), key);
+                clientHolder = holder;
+            }
+            return holder.client;
+        }
     }
 
     public static Response getResponse(String url, String username, String password, Map<String,String> headers) throws IOException {
@@ -53,6 +69,8 @@ public class OKHttpUtil {
         Response response = client.newCall(request).execute();
         if (!response.isSuccessful()) {
             String message = "Error contacting " + response.request().url();
+            // 失败响应必须关闭，避免响应体/连接泄漏（连接归还共享 HTTP_POOL 复用）
+            response.close();
             throw new SardineException(message, response.code(), response.message());
         }
         /*ResponseBody responseBody = response.body();
@@ -194,7 +212,17 @@ public class OKHttpUtil {
                 response.close();
                 return -1;
             }
-            long length = response.body().contentLength();
+            // 注意：OkHttp 对 HEAD 响应不承诺 body，body().contentLength() 恒无效，
+            // 必须直接读取响应头 Content-Length。
+            String contentLength = response.header("Content-Length");
+            long length = -1;
+            if (contentLength != null) {
+                try {
+                    length = Long.parseLong(contentLength.trim());
+                } catch (NumberFormatException ignored) {
+                    length = -1;
+                }
+            }
             Log.d("OKHttpUtil", "HEAD 请求 url=" + url + " contentLength=" + length
                     + " 耗时=" + costMills + "ms");
             response.close();

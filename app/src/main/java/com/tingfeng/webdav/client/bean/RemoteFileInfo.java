@@ -15,6 +15,11 @@ public class RemoteFileInfo {
 
     @JSONField(format = DateFormat.FORMAT_YYYYMMDDHHMMSS_CHN)
     private Date created;
+    /** 远端最后修改时间（缓存版本标识用，部分 WebDAV 服务不返回） */
+    @JSONField(format = DateFormat.FORMAT_YYYYMMDDHHMMSS_CHN)
+    private Date modified;
+    /** 远端 ETag（缓存版本标识用，部分 WebDAV 服务不返回） */
+    private String etag;
     /**
      * 是否是文件夹
      */
@@ -73,6 +78,22 @@ public class RemoteFileInfo {
 
     public void setCreated(Date created) {
         this.created = created;
+    }
+
+    public Date getModified() {
+        return modified;
+    }
+
+    public void setModified(Date modified) {
+        this.modified = modified;
+    }
+
+    public String getEtag() {
+        return etag;
+    }
+
+    public void setEtag(String etag) {
+        this.etag = etag;
     }
 
     public boolean isDir() {

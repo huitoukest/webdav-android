@@ -229,6 +229,31 @@ public class StreamingProxyTest {
     // ═══════════════════════════════════════════════════════════════
 
     @Test
+    public void testSourceOpen416MapsTo416Response() throws Exception {
+        // 数据源 open 抛 RangeNotSatisfiableException（响应头未发）→ 代理映射 416 而非 500
+        FakeSource source = new FakeSource(randomData(1000), 1000);
+        source.throwRangeOnOpen = true;
+        startServer(source);
+        HttpResult r = request(port, "bytes=100-199");
+        assertEquals(416, r.status);
+        assertEquals("bytes */1000", r.contentRange);
+    }
+
+    @Test
+    public void testHeadRequestDoesNotOpenBodyStream() throws Exception {
+        byte[] data = randomData(1000);
+        FakeSource source = new FakeSource(data, 1000);
+        startServer(source);
+        HttpURLConnection conn = (HttpURLConnection)
+                new URL("http://127.0.0.1:" + port + PATH).openConnection();
+        conn.setRequestMethod("HEAD");
+        assertEquals(200, conn.getResponseCode());
+        // HEAD 仅回响应头，不得打开/写出 body（否则会浪费上游 Range 请求并触发写错误）
+        assertEquals(0, source.openCount);
+        conn.disconnect();
+    }
+
+    @Test
     public void testClientDisconnectDoesNotCancelSource() throws Exception {
         // SS-5 根因回归：客户端断开（seek 正常行为）不得调用 source.cancel()——
         // cancel() 是会话级取消（BlockCacheStreamSource 关闭 activeStreams 全部流），
@@ -335,6 +360,7 @@ public class StreamingProxyTest {
         final byte[] data;
         final long total;
         volatile boolean probeFails;
+        volatile boolean throwRangeOnOpen;
         volatile int openCount;
         volatile int streamCloseCount;
         volatile boolean cancelled;
@@ -352,6 +378,9 @@ public class StreamingProxyTest {
         @Override
         public InputStream open(long start, Long end) throws IOException {
             openCount++;
+            if (throwRangeOnOpen) {
+                throw new RangeNotSatisfiableException();
+            }
             if (probeFails && end != null && end == 0L) {
                 throw new IOException("simulated probe failure");
             }

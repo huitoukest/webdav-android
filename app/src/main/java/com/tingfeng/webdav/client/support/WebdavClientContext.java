@@ -281,13 +281,18 @@ public class WebdavClientContext {
                 .stream().filter(it -> it.getRelativePath().equals(relativePath))
                 .findFirst().orElse(null);
         if (remoteFileInfo == null) return null;
-        String fileId = SecureUtil.md5(relativePath);
+        // fileId 纳入远端版本（长度 + 创建/修改时间 + ETag），避免文件变更（含同大小覆盖）后复用陈旧缓存
+        String fileId = SecureUtil.md5(relativePath + "|" + remoteFileInfo.getContentLength()
+                + "|" + (remoteFileInfo.getCreated() != null ? remoteFileInfo.getCreated().getTime() : 0L)
+                + "|" + (remoteFileInfo.getModified() != null ? remoteFileInfo.getModified().getTime() : 0L)
+                + "|" + (remoteFileInfo.getEtag() != null ? remoteFileInfo.getEtag() : ""));
         String streamUrl = toStanderUrl(this.rootPath + remoteFileInfo.getRelativePath());
+        // 切换播放：先关闭旧数据源（释放引用计数/注销活跃目录），
+        // 避免新旧流同时操作同一缓存目录
+        closeStreamProxy();
         // 组装门面：StreamSource 契约（缓存索引/限流/清理/网络段/落盘/续传全部内部化）
         BlockCacheStreamSource source = new BlockCacheStreamSource(cacheDir, fileId, streamUrl,
                 globleWebdavConfig.getUserName(), globleWebdavConfig.getPassword());
-        // 切换播放：先关闭旧实例（释放引用计数），再保存新实例引用
-        if (currentCacheProxy != null) currentCacheProxy.close();
         currentCacheProxy = source;
         // 预探测文件总大小：HEAD→Range 两级探测提前完成，
         // 首次浏览器请求时 totalLength 已知（206 而非全量降级），解决首次播放报错

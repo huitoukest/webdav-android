@@ -6,16 +6,25 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.util.function.BooleanSupplier;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.RandomAccessFile;
+import java.util.Arrays;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * BlockCache 单元测试：构造时磁盘索引重建（跨会话复用）/ 幽灵索引同步 / 异步落盘回调 /
- * 限流（3 许可 + 4s 超时放行）/ 活跃目录注册注销 / close 拒绝。
+ * BlockCache 单元测试（同步缓存实现）：
+ * 同步写入/读回、头部+长度校验（旧版无头缓存/损坏/总长变化文件删除）、
+ * 末块部分大小、失效删除、活跃目录引用计数、close 幂等拒绝写入。
  */
 public class BlockCacheTest {
 
@@ -46,133 +55,212 @@ public class BlockCacheTest {
         return cache;
     }
 
+    private static byte[] pattern(int size, int seed) {
+        byte[] data = new byte[size];
+        for (int i = 0; i < size; i++) {
+            data[i] = (byte) ((i * 31 + seed) & 0xFF);
+        }
+        return data;
+    }
+
+    private static byte[] readAll(InputStream in, int max) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) != -1) {
+            out.write(buf, 0, n);
+            if (out.size() > max) break;
+        }
+        return out.toByteArray();
+    }
+
     // ═══════════════════════════════════════════════════════════════
-    // 构造时磁盘索引重建（跨会话缓存复用）
+    // 同步写入 / 读回 / 跨会话索引重建
     // ═══════════════════════════════════════════════════════════════
 
     @Test
-    public void testDiskIndexRebuildAcrossSessions() throws Exception {
-        // 预置上次会话写入的 .cache 文件（模拟跨会话复用）
-        assertTrue(new File(fileCacheDir, "0.cache").createNewFile());
-        assertTrue(new File(fileCacheDir, "1.cache").createNewFile());
-        assertTrue(new File(fileCacheDir, "5.cache").createNewFile());
+    public void testSynchronousWriteReadBackAndStableAcrossInstances() throws Exception {
+        int total = (int) BlockCache.BLOCK_SIZE + 1024;   // 1MB + 末块 1024B
+        byte[] block0 = pattern((int) BlockCache.BLOCK_SIZE, 1);
+        byte[] block1 = pattern(1024, 2);
 
         createCache();
+        cache.initialize(total);
+        assertFalse(cache.isCached(0));
+        cache.writeBlock(0, block0, block0.length);
+        cache.writeBlock(1, block1, block1.length);
 
-        assertTrue("块 0 应命中磁盘索引", cache.isCached(0));
-        assertTrue("块 1 应命中磁盘索引", cache.isCached(1));
-        assertTrue("块 5 应命中磁盘索引", cache.isCached(5));
-        assertFalse("块 3 未缓存", cache.isCached(3));
+        // 同步写入：返回后文件已可见且索引已更新（无异步等待）
+        assertTrue("写入返回即应命中索引", cache.isCached(0));
+        assertTrue("末块同步落盘", new File(fileCacheDir, "1.cache").exists());
+        assertFalse("无残留 .tmp", new File(fileCacheDir, "1.tmp").exists());
+
+        // 同实例读回
+        try (InputStream in = cache.openBlock(0, 0)) {
+            assertNotNull(in);
+            assertArrayEquals(block0, readAll(in, total));
+        }
+        try (InputStream in = cache.openBlock(1, 0)) {
+            assertNotNull(in);
+            assertArrayEquals(block1, readAll(in, total));
+        }
+        cache.close();
+
+        // 新会话（新实例）按头部+长度校验重建索引，直接命中
+        createCache().initialize(total);
+        assertTrue("跨会话复用块0", cache.isCached(0));
+        assertTrue("跨会话复用末块", cache.isCached(1));
+        try (InputStream in = cache.openBlock(0, 100)) {
+            assertNotNull(in);
+            byte[] tail = readAll(in, total);
+            assertArrayEquals(Arrays.copyOfRange(block0, 100, block0.length), tail);
+        }
     }
 
     @Test
-    public void testDiskIndexRebuildIgnoresNonNumericAndTmp() throws Exception {
-        assertTrue(new File(fileCacheDir, "abc.cache").createNewFile());
-        assertTrue(new File(fileCacheDir, "3.tmp").createNewFile());
-
+    public void testOpenBlockOffsetAndPartialLastBlock() throws Exception {
+        int total = 500;     // 单末块 500B
+        byte[] block = pattern(total, 3);
         createCache();
+        cache.initialize(total);
+        cache.writeBlock(0, block, total);
 
-        assertFalse("非数字文件名不应建立索引", cache.isCached(-1));
-        assertFalse("无数字块 3 索引（tmp 不算）", cache.isCached(3));
+        try (InputStream in = cache.openBlock(0, 120)) {
+            assertNotNull(in);
+            assertArrayEquals(Arrays.copyOfRange(block, 120, total), readAll(in, total));
+        }
+        // 块内偏移超过块大小 → 失效并返回 null
+        assertNull(cache.openBlock(0, total + 1));
+        assertFalse("越界打开应失效索引", cache.isCached(0));
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // 校验：旧版无头缓存/损坏/长度不符/总长变化 → 删除不复用
+    // ═══════════════════════════════════════════════════════════════
+
+    @Test
+    public void testLegacyHeaderlessCacheDeletedOnInitialize() throws Exception {
+        // 旧实现写出的裸 1MB .cache（无头部）→ 必须删除而非当作命中（防错位/损坏数据复用）
+        File legacy = new File(fileCacheDir, "0.cache");
+        try (FileOutputStream out = new FileOutputStream(legacy)) {
+            out.write(pattern((int) BlockCache.BLOCK_SIZE, 9));
+        }
+
+        createCache().initialize((int) BlockCache.BLOCK_SIZE * 2);
+
+        assertFalse("旧版无头缓存文件应被删除", legacy.exists());
+        assertFalse("旧版缓存不应建立索引", cache.isCached(0));
     }
 
     @Test
-    public void testEmptyDirNoIndex() {
+    public void testCorruptedHeaderOrTruncatedFileDeleted() throws Exception {
+        int total = 2048;
+        byte[] block0 = pattern(total, 4);
         createCache();
+        cache.initialize(total);
+        cache.writeBlock(0, block0, total);
+        cache.close();
+
+        // 篡改头部 magic
+        File file = new File(fileCacheDir, "0.cache");
+        try (RandomAccessFile raf = new RandomAccessFile(file, "rw")) {
+            raf.seek(0);
+            raf.writeInt(0x12345678);
+        }
+
+        createCache().initialize(total);
+        assertFalse("头部损坏文件应删除", file.exists());
         assertFalse(cache.isCached(0));
     }
 
-    // ═══════════════════════════════════════════════════════════════
-    // 幽灵索引同步（onCacheMiss → removeBlock）
-    // ═══════════════════════════════════════════════════════════════
-
     @Test
-    public void testRemoveBlockSyncsGhostIndex() throws Exception {
-        assertTrue(new File(fileCacheDir, "7.cache").createNewFile());
+    public void testTotalLengthChangeInvalidatesOldBlocks() throws Exception {
+        int oldTotal = 2048;
         createCache();
-        assertTrue(cache.isCached(7));
-
-        cache.removeBlock(7);   // CACHED 段打开失败 → 回调
-
-        assertFalse("幽灵索引应被移除", cache.isCached(7));
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // 异步落盘 + 完成回调更新索引
-    // ═══════════════════════════════════════════════════════════════
-
-    @Test
-    public void testSubmitWritePersistsAndUpdatesIndex() throws Exception {
-        createCache();
-        assertFalse(cache.isCached(9));
-
-        byte[] data = new byte[1024];
-        for (int i = 0; i < data.length; i++) data[i] = (byte) (i & 0xFF);
-        cache.submitWrite(9, data);
-
-        awaitTrue(() -> new File(fileCacheDir, "9.cache").exists());
-        File cacheFile = new File(fileCacheDir, "9.cache");
-        assertEquals("落盘大小应匹配", 1024, cacheFile.length());
-        assertFalse("无残留 .tmp", new File(fileCacheDir, "9.tmp").exists());
-        assertTrue("写入完成回调应更新索引", cache.isCached(9));
-    }
-
-    @Test
-    public void testSubmitWriteAfterCloseRejected() throws Exception {
-        createCache();
-        cache.close();   // writer.shutdown → 拒绝新提交
-        cache.submitWrite(10, new byte[64]);
-        Thread.sleep(200);
-
-        assertFalse("close 后不应创建缓存文件", new File(fileCacheDir, "10.cache").exists());
-        cache = null;   // 已 close，tearDown 跳过
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // 限流：3 许可 + 4s 超时放行（防御非硬约束）
-    // ═══════════════════════════════════════════════════════════════
-
-    @Test
-    public void testGateLimitTimeoutFallsThrough() {
-        createCache();
-
-        assertTrue("前 3 个许可应立即获得", cache.tryAcquireGate());
-        assertTrue(cache.tryAcquireGate());
-        assertTrue(cache.tryAcquireGate());
-
-        long start = System.currentTimeMillis();
-        boolean acquired = cache.tryAcquireGate();   // 第 4 个 → 等待 4s 超时放行（false）
-        long waited = System.currentTimeMillis() - start;
-
-        assertFalse("超时未拿到许可", acquired);
-        assertTrue("等待时间应接近 4s: " + waited, waited >= 3500);
-
-        cache.releaseGate();
-        assertTrue("释放后应重新拿到许可", cache.tryAcquireGate());
-    }
-
-    // ═══════════════════════════════════════════════════════════════
-    // 活跃目录保护（构造注册 + close 注销）
-    // ═══════════════════════════════════════════════════════════════
-
-    @Test
-    public void testActiveDirRegisterAndUnregister() {
-        String absPath = new File(fileCacheDir).getAbsolutePath();
-        assertFalse("构造前不应是活跃目录", BlockCache.isActiveDir(absPath));
-
-        createCache();
-        assertTrue("构造后应注册活跃目录", BlockCache.isActiveDir(absPath));
-
+        cache.initialize(oldTotal);
+        cache.writeBlock(0, pattern(oldTotal, 5), oldTotal);
         cache.close();
-        assertFalse("close 后应注销活跃目录", BlockCache.isActiveDir(absPath));
-        cache = null;   // 已 close
+
+        // 远端文件总长变化 → 旧缓存头部 totalLength 不匹配 → 全部删除
+        createCache().initialize(oldTotal + 500);
+        assertFalse("总长变化后旧缓存块应失效", cache.isCached(0));
+        assertFalse(new File(fileCacheDir, "0.cache").exists());
     }
 
-    private static void awaitTrue(BooleanSupplier cond) throws Exception {
-        long deadline = System.currentTimeMillis() + 3000;
-        while (!cond.getAsBoolean() && System.currentTimeMillis() < deadline) {
-            Thread.sleep(20);
-        }
-        assertTrue("等待条件超时", cond.getAsBoolean());
+    @Test
+    public void testZeroByteOrNonNumericFilesHandled() throws Exception {
+        assertTrue(new File(fileCacheDir, "0.cache").createNewFile());       // 0 字节
+        File nonNumeric = new File(fileCacheDir, "abc.cache");
+        assertTrue(nonNumeric.createNewFile());
+
+        createCache().initialize((int) BlockCache.BLOCK_SIZE);
+
+        assertFalse("0 字节缓存应删除", new File(fileCacheDir, "0.cache").exists());
+        assertFalse(new File(fileCacheDir, "1.cache").exists());
+        // 非数字文件名不建立索引且被清理
+        assertFalse(nonNumeric.exists());
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // 写入守卫 / 失效 / close
+    // ═══════════════════════════════════════════════════════════════
+
+    @Test
+    public void testWriteRejectsWrongSizeAndUnknownTotal() throws Exception {
+        createCache();
+        // 未 initialize（total=-1）：拒绝任何写入
+        cache.writeBlock(0, new byte[10], 10);
+        assertFalse(cache.isCached(0));
+
+        cache.initialize(2048);
+        cache.writeBlock(0, new byte[100], 100);      // 应为 2048B 末块，长度不符
+        assertFalse("长度不符块不得落盘", cache.isCached(0));
+        assertFalse(new File(fileCacheDir, "0.cache").exists());
+    }
+
+    @Test
+    public void testInvalidateBlockDeletesFile() throws Exception {
+        int total = 128;
+        createCache();
+        cache.initialize(total);
+        cache.writeBlock(0, pattern(total, 6), total);
+        assertTrue(cache.isCached(0));
+
+        cache.invalidateBlock(0);
+
+        assertFalse(cache.isCached(0));
+        assertFalse(new File(fileCacheDir, "0.cache").exists());
+    }
+
+    @Test
+    public void testCloseRejectsWritesAndIsIdempotent() throws Exception {
+        int total = 64;
+        createCache().initialize(total);
+        cache.close();
+        cache.close();     // 幂等
+
+        cache.writeBlock(0, new byte[total], total);
+        assertFalse("close 后不得写入", new File(fileCacheDir, "0.cache").exists());
+        assertFalse(cache.isCached(0));
+        cache = null;
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // 活跃目录引用计数
+    // ═══════════════════════════════════════════════════════════════
+
+    @Test
+    public void testActiveDirRefCountAcrossOverlappingSessions() {
+        String absPath = new File(fileCacheDir).getAbsolutePath();
+        assertFalse(BlockCache.isActiveDir(absPath));
+
+        BlockCache c1 = new BlockCache(fileCacheDir, baseDir, "file1");
+        BlockCache c2 = new BlockCache(fileCacheDir, baseDir, "file1");
+        assertTrue(BlockCache.isActiveDir(absPath));
+
+        c1.close();
+        assertTrue("仍有活跃会话时目录应保持保护", BlockCache.isActiveDir(absPath));
+        c2.close();
+        assertFalse("全部关闭后注销活跃目录", BlockCache.isActiveDir(absPath));
     }
 }

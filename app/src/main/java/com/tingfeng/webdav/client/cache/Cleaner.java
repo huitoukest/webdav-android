@@ -112,6 +112,14 @@ public class Cleaner {
     /** 停止清理任务 */
     public void stop() {
         scheduler.shutdown();
+        try {
+            if (!scheduler.awaitTermination(2, TimeUnit.SECONDS)) {
+                scheduler.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            scheduler.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
         started = false;
     }
 

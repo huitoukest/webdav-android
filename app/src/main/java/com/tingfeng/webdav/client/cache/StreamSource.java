@@ -21,6 +21,16 @@ public interface StreamSource extends Closeable {
     long getTotalLength();
 
     /**
+     * 触发总长度探测（实现方内部 HEAD → Range 0-0 两级探测，幂等、失败不抛异常）。
+     * 默认实现仅查询 getTotalLength()（兼容测试假数据源）。
+     *
+     * @return true 表示总长度已知（getTotalLength() > 0）
+     */
+    default boolean ensureTotalLength() {
+        return getTotalLength() > 0;
+    }
+
+    /**
      * 打开 {@code [start, end]}（含端点）范围的数据流；{@code end} 为 null 表示到文件末尾。
      *
      * @param start 起始偏移（包含，>= 0）
@@ -35,8 +45,23 @@ public interface StreamSource extends Closeable {
      * 幂等，可重复调用。
      * <p>
      * 请求级取消由各请求流的 close() 承担——代理层断开路径只需关闭本次请求流
-     * （try-with-resources close 链：SegmentReader.close → NetworkSegmentStream.close），
+     * （try-with-resources close 链：取消本次请求在途 OkHttp Call 并关闭响应），
      * 不得调用本方法：会话级取消会误杀同会话并发 seek 请求（SS-5 第三次快进卡死根因）。
      */
     void cancel();
+
+    /**
+     * 抢占当前在途数据请求（单流工作线程收到新请求时调用）：标记当前请求流取消并
+     * 取消其在途网络 Call，但不关闭数据源本身（后续新请求仍复用同一缓存/数据源）。
+     * 默认无操作（兼容测试假数据源）。
+     */
+    default void abortCurrentRequest() {
+    }
+
+    /**
+     * 新请求开始处理（单流工作线程在响应新请求前调用），清除上一请求的抢占取消状态。
+     * 默认无操作（兼容测试假数据源）。
+     */
+    default void beginRequest() {
+    }
 }
